@@ -8,7 +8,7 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 - [x] 2. Fixed 1/60 loop (clamp, substeps, interpolation alpha), `rng.ts`, input/audio/save interfaces — AC-LOOP-1/2
 - [x] 3. vite-plugin-pwa (prompt + update toast), netlify.toml, Playwright smoke, GitHub Actions CI — AC-BUILD-1, AC-CI-1
 ### M1 — Feel spike
-- [ ] 4. Render layer: hero/imp models + arena ported from prototype, camera follow
+- [x] 4. Render layer: all prototype models + arena ported to TS, camera follow, hero movement sim, keyboard/mouse input
 - [ ] 5. Hero sim: move, 3-hit combo, dash + i-frames, hit-stop; keyboard/touch/gamepad
 - [ ] 6. Imp + projectiles, Perfect Parry, reflect, Chrono Slow — AC-PARRY-1, AC-SLOW-1/2, AC-LOOP-3
 ### M2 — Vertical slice
@@ -26,14 +26,17 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 (none)
 
 ## Next
-Slice 4 (M1 starts): render layer.
+Slice 5: 3-hit combo, dash + i-frames, hit-stop; touch + gamepad sources.
 
 ## Gotchas
+- `window.__tg` is a read-only debug hook used by Playwright (hero position, tick, draw calls).
+- Bundle: main JS ~140 KB gzip (budget 1.5 MB).
+- Arena geometry (`ARENA_HALF_SIZE`, `PILLARS`) lives in `src/sim/arena.ts` so collision and rendering share it.
 - `fsevents` install script is left unapproved (macOS-only optional dep); harmless.
 - Boot Error UI lives inline in `index.html` because it must work when the JS bundle itself fails.
 - TypeScript pinned to 6.0.x: typescript-eslint 8.75 does not support TS 7 yet.
 - Name check (2026-12-11, web search only): no game or trademark "Tempo Guard" found; nearest is TEMP-GUARD (USPTO 99530644, class 11, not games). "Tempoknight" exists on Nintendo Switch, which is why Tempo Knight was rejected. Owner should still run an official USPTO search before a store page.
 
 ## Manual verification (owner)
-- [ ] **Netlify:** create a site from the GitHub repo (Netlify reads `netlify.toml`: build `npm run build`, publish `dist`). Every merge to `main` then deploys. Optional: enable deploy previews for PRs.
+- [ ] **Netlify (after M3 is merged, per owner):** create a site from the GitHub repo (Netlify reads `netlify.toml`: build `npm run build`, publish `dist`). Every merge to `main` then deploys. Optional: enable deploy previews for PRs.
 - [ ] **PWA install on iPad:** open the Netlify URL in Safari → Share → Add to Home Screen; launch it, confirm it opens fullscreen with the shield icon and works in Airplane Mode after one online load.

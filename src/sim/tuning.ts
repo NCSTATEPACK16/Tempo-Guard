@@ -27,7 +27,7 @@ export const TUNING = {
   hitStop: { onHit: 4, onPerfectParry: 8, onBossStagger: 12 },
   chargedSpin: { holdTicks: 33 },
   dash: { durationTicks: 12, iFrameStart: 2, iFrameEnd: 9, cooldownTicks: 30 },
-  hero: { halfHearts: 12 },
+  hero: { halfHearts: 12, moveSpeed: 7.4, radius: 0.48, turnRate: 16, arenaMargin: 0.65 },
   starBolt: { charges: 3, rechargeTicks: 120 },
   gems: { bankRatio: 0.25 },
   shrine: { costs: { common: 15, rare: 25, epic: 40 }, offerCount: 3 },

@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { tg, waitForBoot } from './helpers';
 
 test('boots with no page errors and the sim ticks', async ({ page }) => {
   const errors: Error[] = [];
   page.on('pageerror', (e) => errors.push(e));
   await page.goto('/');
-  await expect(page.locator('[data-screen="title"]')).toBeVisible();
-  await expect(page.getByTestId('tick')).not.toHaveText('tick 0');
+  await waitForBoot(page);
+  expect(await tg(page, (h) => h.tick())).toBeGreaterThan(5);
   expect(errors).toEqual([]);
 });
 
@@ -18,10 +19,12 @@ test('canvas fills the viewport with touch-action none', async ({ page }) => {
   expect(await page.locator('#game').evaluate((el) => getComputedStyle(el).touchAction)).toBe('none');
 });
 
-test('WebGL2 is available headless', async ({ page }) => {
+test('renders the arena within the draw-call budget', async ({ page }) => {
   await page.goto('/');
-  const ok = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
-  expect(ok).toBe(true);
+  await waitForBoot(page);
+  const calls = await tg(page, (h) => h.drawCalls());
+  expect(calls).toBeGreaterThan(0);
+  expect(calls).toBeLessThanOrEqual(150);
 });
 
 test('shows the Error UI when the game bundle fails with HTTP 500', async ({ page }) => {
