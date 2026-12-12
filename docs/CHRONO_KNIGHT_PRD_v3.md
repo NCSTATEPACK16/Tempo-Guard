@@ -1,6 +1,6 @@
-# CHRONO KNIGHT (Working Title) — PRD v3 & Engineering Specification
+# TEMPO GUARD (formerly "Chrono Knight") — PRD v3 & Engineering Specification
 
-> **Working Title Notice:** *"Chrono Knight"* is a working title — verify Apple App Store and USPTO trademark availability before creating any public store page.
+> **Title:** Renamed to *"Tempo Guard"* on 2026-12-11 because "Chrono Knight" conflicts with existing IP. Run an official USPTO search before creating a public store page.
 
 ---
 
