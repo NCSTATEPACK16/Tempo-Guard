@@ -7,6 +7,7 @@ import { decodeSave, encodeSave } from './save/codec';
 import { defaultSave, type SaveData, type Settings } from './save/schema';
 import type { SaveStore } from './save/types';
 import { bankedGems } from './sim/economy';
+import { cardCost } from './sim/shrine';
 import { Run } from './sim/run';
 import { Tutorial } from './sim/tutorial';
 import type { SimEvent } from './sim/entities';
@@ -24,7 +25,7 @@ export type GameState =
   | 'playing'
   | 'paused'
   | 'settings'
-  | 'stageClear'
+  | 'shrine'
   | 'gameOver'
   | 'win'
   | 'error';
@@ -313,6 +314,7 @@ export class Game {
     bolt: 'bolt',
     potBreak: 'pot',
     cut: 'block',
+    chain: 'bolt',
     armor: 'block',
     charge: 'dash',
     bossStagger: 'hit',
@@ -369,22 +371,49 @@ export class Game {
     return `<div class="stats"><span>Stage</span><span>${r.stage}</span><span>Gems</span><span>♦ ${r.world.runGems}</span><span>Score</span><span>${r.totalScore}</span></div>`;
   }
 
+  /** Stage clear → Gem Shrine (PRD §3.1): pick up to any number of the 3 offered cards. */
   private onStageClear(): void {
-    this.state = 'stageClear';
+    this.state = 'shrine';
     this.audio.playSfx('win');
-    this.screens.show('stageClear', `<h2>Stage ${this.run.stage} clear!</h2>${this.statsHtml()}`, [
-      {
-        label: 'Continue',
-        id: 'continue',
-        onClick: () => {
-          this.run.nextStage();
-          this.checkpoint();
-          this.state = 'playing';
-          this.screens.hide();
-          this.loop.reset();
-        },
-      },
-    ]);
+    this.renderShrine();
+  }
+
+  private renderShrine(): void {
+    const r = this.run;
+    const gems = r.world.runGems;
+    const cards = r
+      .shrineOffer()
+      .map((c) => {
+        const cost = cardCost(c);
+        const owned = r.draftedCards.includes(c.id);
+        const disabled = owned || gems < cost ? 'disabled' : '';
+        return `<button type="button" class="card ${c.rarity}" data-card="${c.id}" ${disabled}>
+          <span class="card-name">${c.name}</span><span class="card-text">${c.text}</span>
+          <span class="card-cost">${owned ? 'Owned' : `♦ ${cost}`}</span></button>`;
+      })
+      .join('');
+    const el = this.screens.show(
+      'shrine',
+      `<h2>Stage ${r.stage} clear!</h2><p class="tagline">Gem Shrine · ♦ <span data-testid="shrine-gems">${gems}</span></p><div class="cards">${cards}</div>`,
+      [{ label: 'Continue', id: 'continue', onClick: () => this.leaveShrine() }],
+    );
+    for (const b of el.querySelectorAll<HTMLButtonElement>('[data-card]')) {
+      b.addEventListener('click', () => {
+        if (this.run.buyCard(b.dataset.card ?? '')) {
+          this.audio.playSfx('gem');
+          this.renderShrine();
+        }
+      });
+    }
+  }
+
+  private leaveShrine(): void {
+    this.run.nextStage();
+    this.checkpoint();
+    this.state = 'playing';
+    this.screens.hide();
+    this.loop.reset();
+    this.syncMusic();
   }
 
   private onGameOver(): void {

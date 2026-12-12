@@ -133,4 +133,6 @@ export type SimEvent =
   | { type: 'cut'; x: number; z: number }
   | { type: 'armor'; x: number; z: number }
   | { type: 'bossStagger'; x: number; z: number }
-  | { type: 'charge'; x: number; z: number };
+  | { type: 'charge'; x: number; z: number }
+  | { type: 'chain'; x: number; z: number; x2: number; z2: number }
+  | { type: 'card'; id: string };

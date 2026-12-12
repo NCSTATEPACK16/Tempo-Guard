@@ -23,7 +23,7 @@ test('clearing every wave reaches the end of the quest', async ({ page }) => {
     .poll(
       async () => {
         const s = await tg(page, (h) => h.state());
-        if (s === 'stageClear') await page.getByRole('button', { name: 'Continue' }).click();
+        if (s === 'shrine') await page.getByRole('button', { name: 'Continue' }).click();
         else
           await tg(page, (h) => {
             h.debug.clearStage();

@@ -71,6 +71,14 @@ export class Vfx {
         this.burst(e.x, 0.85, e.z, 0xfde68a, 18, 7);
         this.addShake(0.25);
         break;
+      case 'chain': {
+        // A short line of sparks from the bolt's target to the chained foe.
+        for (let i = 0; i <= 6; i++) {
+          const t = i / 6;
+          this.burst(e.x + (e.x2 - e.x) * t, 0.8, e.z + (e.z2 - e.z) * t, 0x93c5fd, 2, 1.5);
+        }
+        break;
+      }
       case 'armor':
         this.burst(e.x, 0.6, e.z, 0xfbbf24, 6, 3);
         break;

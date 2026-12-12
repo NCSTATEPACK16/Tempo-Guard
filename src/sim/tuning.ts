@@ -59,6 +59,17 @@ export const TUNING = {
   starBolt: { charges: 3, rechargeTicks: 120, speed: 14, damage: 2 },
   gems: { bankRatio: 0.25 },
   shrine: { costs: { common: 15, rare: 25, epic: 40 }, offerCount: 3 },
+  cards: {
+    twinSpread: 0.18,
+    chainRange: 5,
+    chainDamage: 1,
+    mirrorSpeedMult: 1.0,
+    heartContainerHalfHearts: 2,
+    swiftBootsMult: 1.15,
+    keenEdgeBonus: 2,
+    chronoBatteryMult: 1.5,
+    quickDrawMult: 0.6,
+  },
   endless: { baseCount: 4, hpPerWave: 0.08, newTypeEvery: 5 },
   unlocks: { skin: 150, weapon: 250 },
 } as const;
