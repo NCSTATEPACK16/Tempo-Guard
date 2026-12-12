@@ -14,7 +14,7 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 ### M2 — Vertical slice
 - [x] 7. Slime + Wisp Mage, Sky Temple stage 1, hearts, gems, win/lose/retry, HUD
 - [x] 8. UI state machine, tutorial room, pause on hidden, Settings, safe-area HUD, rotate screen — AC-VIEW-1/2
-- [ ] 9. IndexedDB save, migrate + fixtures, CRC32 export/import, Continue — AC-SAVE-1..4, AC-CONTINUE-1
+- [x] 9. IndexedDB save, migrate + fixtures, CRC32 export/import, Continue — AC-SAVE-1..4, AC-CONTINUE-1
 - [ ] 10. Audio port, 0.8× during Slow, resume suspended/interrupted, WebGL context loss — AC-AUDIO-1, AC-GL-1
 ### M3 — MVP content
 - [ ] 11. Armored Beetle, stages 2–3, Kronos Wyrm-Knight Phase 1
@@ -26,9 +26,14 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 (none)
 
 ## Next
-Slice 9: IndexedDB save, migrate + fixtures, CRC32 export/import, Continue (AC-SAVE-1..4, AC-CONTINUE-1). Settings and tutorialDone are only in memory until then.
+Slice 10: audio port, 0.8× music during Slow, resume suspended/interrupted, WebGL context loss (AC-AUDIO-1, AC-GL-1).
 
 ## Gotchas
+- Saves: IndexedDB db `tempo-guard`, store `saves`, key `main`. Written at stage checkpoints (run start, next stage), on run end, on settings change and on `visibilitychange → hidden`. Continue restores the stage-start snapshot (mid-stage state is not saved, per PRD).
+- Export code format: `TG1.<base64 JSON>.<crc32 hex>`. `decodeSave` checks format → base64 → CRC → JSON → version → schema.
+- `progress.tutorialDone` was added to schema v1 before any release; `migrate` fills missing keys from defaults.
+- AC-GEM-1 banking happens on both death and victory.
+- e2e debug hook: `__tg.debug.step(n)` fast-forwards the sim because CI software rendering only reaches ~10 sim ticks/s.
 - **Owner request (2026-12-11):** any sword swing destroys enemy projectiles inside the swing arc with no damage (`TUNING.combo.cutsProjectiles`). Only the shield's Perfect Parry reflects a shot and triggers Slow.
 - `Run` wraps one `World` per stage. Each stage's RNG is `Rng.derive(runSeed, stage)`, so the same seed and stage always give the same spawns. `Run.snapshot()` is the checkpoint payload for saves.
 - Pots are `EnemyKind 'pot'` with `prop: true`: no AI, and they don't count toward wave clears.

@@ -7,12 +7,15 @@ export interface TgHook {
   state(): string;
   tutorialStep(): string | null;
   run(): { stage: number; runGems: number; heroHalfHearts: number };
-  debug: { killHero(): void; clearStage(): void; step(n: number): void };
+  save(): { currentRun: { stage: number; heroHalfHearts: number; runGems: number; chronoGauge: number } | null; progress: { lifetimeGems: number } };
+  debug: { killHero(): void; clearStage(): void; step(n: number): void; setGems(n: number): void };
   tick(): number;
   drawCalls(): number;
 }
 
-export function tg<T>(page: Page, fn: (h: TgHook) => T): Promise<T> {
+export async function tg<T>(page: Page, fn: (h: TgHook) => T): Promise<T> {
+  // main.ts attaches the hook after the async save load.
+  await page.waitForFunction(() => !!(window as unknown as { __tg?: unknown }).__tg);
   return page.evaluate(`(${fn.toString()})(window.__tg)`) as Promise<T>;
 }
 

@@ -3,6 +3,7 @@ import { runRafLoop } from './engine/fixedLoop';
 import { Game } from './game';
 import { InputManager } from './input/manager';
 import { GameRenderer } from './render/renderer';
+import { createSaveStore } from './save/idb';
 import { Hud } from './ui/hud';
 import { setupUpdateToast } from './ui/updateToast';
 
@@ -11,10 +12,15 @@ const uiRoot = document.getElementById('ui') as HTMLElement;
 const params = new URLSearchParams(location.search);
 const seed = params.has('seed') ? Number(params.get('seed')) >>> 0 : undefined;
 
+const store = createSaveStore();
+const save = await store.load().catch((err: unknown) => {
+  console.warn('save load failed; starting fresh', err);
+  return null;
+});
 const input = new InputManager(canvas, uiRoot);
 const view = new GameRenderer(canvas);
 const hud = new Hud(uiRoot);
-const game = new Game(input, view, hud, uiRoot, seed);
+const game = new Game(input, view, hud, uiRoot, seed, save ?? undefined, store);
 
 window.addEventListener('resize', () => view.resize());
 game.boot({ skipToPlay: params.has('play'), skipTutorial: params.has('notut') });
@@ -30,11 +36,15 @@ runRafLoop(game.loop, (alpha, delta) => game.render(alpha, delta));
   state: () => game.state,
   tutorialStep: () => game.tutorial?.step ?? null,
   run: () => game.run.snapshot(),
+  save: () => JSON.parse(JSON.stringify(game.save)),
   debug: {
     killHero: () => {
       game.run.world.hero.halfHearts = 0;
     },
     step: (n: number) => game.debugStep(n),
+    setGems: (n: number) => {
+      game.run.world.runGems = n;
+    },
     clearStage: () => {
       for (const e of game.run.world.enemies) game.run.world.damageEnemy(e, 9999, 0, 0);
     },

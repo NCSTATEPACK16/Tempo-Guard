@@ -1,7 +1,10 @@
 import { FixedLoop } from './engine/fixedLoop';
 import type { InputManager } from './input/manager';
 import type { GameRenderer } from './render/renderer';
+import { decodeSave, encodeSave } from './save/codec';
 import { defaultSave, type SaveData, type Settings } from './save/schema';
+import type { SaveStore } from './save/types';
+import { bankedGems } from './sim/economy';
 import { Run } from './sim/run';
 import { Tutorial } from './sim/tutorial';
 import type { World } from './sim/world';
@@ -42,6 +45,7 @@ export class Game {
     uiRoot: HTMLElement,
     private readonly seedOverride?: number,
     save?: SaveData,
+    private readonly store?: SaveStore,
   ) {
     this.screens = new Screens(uiRoot);
     this.hints = new TutorialHints(uiRoot);
@@ -50,7 +54,10 @@ export class Game {
     this.loop = new FixedLoop(() => this.tick());
     this.applySettings(this.save.settings);
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') this.pause();
+      if (document.visibilityState === 'hidden') {
+        this.pause();
+        void this.persist();
+      }
     });
   }
 
@@ -69,13 +76,46 @@ export class Game {
 
   /** Boot → First Run tutorial (once) or Title. */
   boot(opts: { skipToPlay?: boolean; skipTutorial?: boolean } = {}): void {
+    this.save.progress.sessionCount++;
+    this.save.stats.sessions++;
+    void this.persist();
     if (opts.skipToPlay) this.startRun();
     else if (!this.save.progress.tutorialDone && !opts.skipTutorial) this.startTutorial();
     else this.showTitle();
   }
 
+  /** Write the save (PRD §3.4: at checkpoints and on hide). Never throws. */
+  async persist(): Promise<void> {
+    if (!this.store) return;
+    this.save.updatedAt = new Date().toISOString();
+    try {
+      await this.store.save(this.save);
+    } catch (err) {
+      console.warn('save failed', err);
+    }
+  }
+
+  /** Stage checkpoint: the run snapshot that Continue restores. */
+  private checkpoint(): void {
+    this.save.currentRun = { ...this.run.snapshot() };
+    this.save.progress.bestStage = Math.max(this.save.progress.bestStage, this.run.stage);
+    void this.persist();
+  }
+
+  /** Run ended (death or win): bank 25% of unspent gems, clear the run, record stats. */
+  private endRun(): void {
+    const w = this.run.world;
+    const p = this.save.progress;
+    p.lifetimeGems += bankedGems(w.runGems);
+    p.highScore = Math.max(p.highScore, this.run.totalScore);
+    this.save.stats.perfectParries += w.perfectParries;
+    this.save.currentRun = null;
+    void this.persist();
+  }
+
   applySettings(s: Settings): void {
     this.save.settings = s;
+    void this.persist();
     this.input.setTouchOverride(s.touchOverride);
     this.view.reducedMotion = s.reducedMotion;
     this.view.setColorblind(s.colorblindMode);
@@ -93,7 +133,10 @@ export class Game {
       'title',
       `<h1>Tempo Guard</h1><p class="tagline">Parry the shot. Slow the world. Strike back.</p>`,
       [
-        { label: 'Start', id: 'start', onClick: () => this.startRun() },
+        ...(this.save.currentRun
+          ? [{ label: `Continue · Stage ${this.save.currentRun.stage}`, id: 'continue', onClick: () => this.continueRun() }]
+          : []),
+        { label: this.save.currentRun ? 'New run' : 'Start', id: 'start', onClick: () => this.startRun() },
         { label: 'Tutorial', id: 'tutorial', onClick: () => this.startTutorial() },
         { label: 'Settings', id: 'settings', onClick: () => this.openSettings('title') },
       ],
@@ -108,8 +151,22 @@ export class Game {
     this.loop.reset();
   }
 
+  /** Returning Player: restore the last stage checkpoint (PRD §3.1, AC-CONTINUE-1). */
+  continueRun(): void {
+    const snap = this.save.currentRun;
+    if (!snap) return this.startRun();
+    this.tutorial = null;
+    this.hints.hide();
+    this.run = Run.fromSnapshot(snap);
+    this.state = 'playing';
+    this.screens.hide();
+    this.hud.setVisible(true);
+    this.loop.reset();
+  }
+
   private finishTutorial(): void {
     this.save.progress.tutorialDone = true;
+    void this.persist();
     this.hints.hide();
     this.tutorial = null;
     this.startRun();
@@ -119,10 +176,12 @@ export class Game {
     this.tutorial = null;
     this.hints.hide();
     this.run = new Run(this.newSeed());
+    this.save.stats.runsStarted++;
     this.state = 'playing';
     this.screens.hide();
     this.hud.setVisible(true);
     this.loop.reset();
+    this.checkpoint();
   }
 
   pause(): void {
@@ -152,6 +211,39 @@ export class Game {
       { label: 'Back', id: 'back', onClick: () => this.closeSettings() },
     ]);
     bindSettings(el, { ...this.save.settings }, (s) => this.applySettings({ ...s }));
+    this.bindSaveRow(el);
+  }
+
+  /** Export (Base64 + CRC32) / Import save (PRD §3.1, AC-SAVE-4). */
+  private bindSaveRow(el: HTMLElement): void {
+    const row = el.querySelector('[data-save-row]') as HTMLElement | null;
+    if (!row) return;
+    row.innerHTML = `<button type="button" data-act="export">Export save</button><button type="button" data-act="import">Import save</button>
+      <textarea data-testid="save-code" rows="3" spellcheck="false" aria-label="Save code"></textarea>
+      <button type="button" data-act="apply">Apply code</button><span class="save-msg" data-testid="save-msg" role="status"></span>`;
+    const area = row.querySelector('textarea') as HTMLTextAreaElement;
+    const msg = row.querySelector('.save-msg') as HTMLElement;
+    row.querySelector('[data-act="export"]')?.addEventListener('click', () => {
+      area.value = encodeSave(this.save);
+      area.select();
+      void navigator.clipboard?.writeText(area.value).catch(() => undefined);
+      msg.textContent = 'Copied';
+    });
+    row.querySelector('[data-act="import"]')?.addEventListener('click', () => {
+      area.value = '';
+      area.focus();
+      msg.textContent = 'Paste a code, then Apply';
+    });
+    row.querySelector('[data-act="apply"]')?.addEventListener('click', () => {
+      try {
+        const imported = decodeSave(area.value);
+        this.save = imported;
+        this.applySettings(imported.settings);
+        msg.textContent = 'Save imported';
+      } catch {
+        msg.textContent = 'Invalid save code';
+      }
+    });
   }
 
   private closeSettings(): void {
@@ -223,6 +315,7 @@ export class Game {
         id: 'continue',
         onClick: () => {
           this.run.nextStage();
+          this.checkpoint();
           this.state = 'playing';
           this.screens.hide();
           this.loop.reset();
@@ -233,14 +326,28 @@ export class Game {
 
   private onGameOver(): void {
     this.state = 'gameOver';
-    this.screens.show('gameOver', `<h2>Game Over</h2>${this.statsHtml()}`, [
-      { label: 'Retry', id: 'retry', onClick: () => this.startRun() },
+    const banked = bankedGems(this.run.world.runGems);
+    this.endRun();
+    this.screens.show('gameOver', `<h2>Game Over</h2>${this.statsHtml()}<p class="tagline">♦ ${banked} banked · ${this.save.progress.lifetimeGems} total</p>`, [
+      {
+        label: 'Retry',
+        id: 'retry',
+        onClick: () => {
+          this.save.stats.retriesAfterGameOver++;
+          this.startRun();
+        },
+      },
       { label: 'Title', id: 'title', onClick: () => this.showTitle() },
     ]);
   }
 
   private onWin(): void {
     this.state = 'win';
+    const firstWin = !this.save.progress.endlessUnlocked;
+    this.save.progress.endlessUnlocked = true;
+    this.endRun();
+    // PRD §3.4: ask for persistent storage once, after the first win; ignore the result.
+    if (firstWin) void navigator.storage?.persist?.().catch(() => false);
     this.screens.show('win', `<h2>Victory!</h2><p class="tagline">The Sky Temple is safe — for now.</p>${this.statsHtml()}`, [
       { label: 'Play again', id: 'again', onClick: () => this.startRun() },
       { label: 'Title', id: 'title', onClick: () => this.showTitle() },
@@ -248,6 +355,7 @@ export class Game {
   }
 
   render(alpha: number, delta: number): void {
+    if (this.state === 'playing') this.save.stats.totalPlaySeconds += delta;
     this.view.render(this.activeWorld, alpha, delta);
     this.hud.update(this.run, this.tutorial?.world);
     if (this.tutorial && this.state === 'firstRun') this.hints.update(this.tutorial.step, this.input.lastDevice);
