@@ -19,3 +19,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 #ui h1 { margin: 0; font-size: clamp(32px, 7vw, 72px); letter-spacing: 0.04em; color: var(--gold); text-shadow: 4px 4px 0 #7c2d12; }
 #ui button { min-width: 44px; min-height: 44px; padding: 10px 22px; font: inherit; font-size: 18px; color: var(--ink); background: #1e293b; border: 3px solid var(--accent); border-radius: 6px; cursor: pointer; }
 #ui button:focus-visible { outline: 3px solid var(--gold); }
+.toast { position: absolute; left: 50%; bottom: var(--safe-bottom); transform: translateX(-50%); display: flex; gap: 12px; align-items: center; padding: 10px 16px; background: #1e293b; border: 3px solid var(--gold); border-radius: 6px; pointer-events: auto; }
+#boot-error { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; background: var(--bg); color: var(--ink); z-index: 10; }
+#boot-error.show { display: flex; }
