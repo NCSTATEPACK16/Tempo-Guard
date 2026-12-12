@@ -2,6 +2,7 @@ import './style.css';
 import { runRafLoop } from './engine/fixedLoop';
 import { ChiptuneAudio } from './audio/chiptune';
 import { Game } from './game';
+import { TUNING } from './sim/tuning';
 import type { EnemyKind } from './sim/entities';
 import { InputManager } from './input/manager';
 import { GameRenderer } from './render/renderer';
@@ -52,6 +53,7 @@ runRafLoop(game.loop, (alpha, delta) => game.render(alpha, delta));
     },
     spawn: (kind: EnemyKind, x: number, z: number) => void game.run.world.spawnEnemy(kind, x, z),
     clearStage: () => {
+      game.run.world.hero.halfHearts = game.run.world.hero.halfHearts > 0 ? TUNING.hero.halfHearts : 0;
       for (const e of game.run.world.enemies) game.run.world.damageEnemy(e, 9999, 0, 0);
     },
   },

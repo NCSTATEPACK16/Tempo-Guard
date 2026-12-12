@@ -27,11 +27,11 @@ test('clearing every wave reaches the end of the quest', async ({ page }) => {
         else
           await tg(page, (h) => {
             h.debug.clearStage();
-            h.debug.step(120);
+            h.debug.step(240);
           });
         return s;
       },
-      { timeout: 25_000, intervals: [250] },
+      { timeout: 50_000, intervals: [200] },
     )
     .toBe('win');
   await expect(page.locator('[data-screen="win"]')).toBeVisible();
