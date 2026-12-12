@@ -1,5 +1,6 @@
 import { TUNING } from '../sim/tuning';
 import type { Run } from '../sim/run';
+import type { World } from '../sim/world';
 
 /** Minimal in-run HUD: hearts, Chrono gauge, Star-Bolt charges. Updates DOM only on change. */
 export class Hud {
@@ -34,8 +35,10 @@ export class Hud {
     this.root.style.display = this.right.style.display = v ? '' : 'none';
   }
 
-  update(run: Run): void {
-    const w = run.world;
+  /** `override` shows a different world (the tutorial room) with the run's stage info hidden. */
+  update(run: Run, override?: World): void {
+    const w = override ?? run.world;
+    this.right.style.visibility = override ? 'hidden' : '';
     const h = w.hero;
     const key = `${h.halfHearts}|${Math.round(w.chronoGauge)}|${h.boltCharges}|${w.slowActive}|${w.runGems}|${run.totalScore}|${run.stage}|${run.waveIndex}`;
     if (key === this.last) return;

@@ -10,6 +10,12 @@ export class ProjectileViews {
   private readonly pool: THREE.Mesh[] = [];
   private readonly group = new THREE.Group();
 
+  /** Colorblind-safe palette: orange enemy shots vs blue hero shots. */
+  setColorblind(on: boolean): void {
+    this.enemyMat.color.setHex(on ? 0xf97316 : 0xf43f5e);
+    this.heroMat.color.setHex(on ? 0x60a5fa : 0x7dd3fc);
+  }
+
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
   }

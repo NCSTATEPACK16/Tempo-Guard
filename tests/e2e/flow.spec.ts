@@ -4,7 +4,7 @@ import { tg } from './helpers';
 test('title → start → game over → retry', async ({ page }) => {
   const errors: Error[] = [];
   page.on('pageerror', (e) => errors.push(e));
-  await page.goto('/?seed=3');
+  await page.goto('/?seed=3&notut');
   await expect(page.locator('[data-screen="title"]')).toBeVisible();
   await page.getByRole('button', { name: 'Start' }).click();
   await expect.poll(() => tg(page, (h) => h.state())).toBe('playing');
@@ -24,7 +24,11 @@ test('clearing every wave reaches the end of the quest', async ({ page }) => {
       async () => {
         const s = await tg(page, (h) => h.state());
         if (s === 'stageClear') await page.getByRole('button', { name: 'Continue' }).click();
-        else await tg(page, (h) => h.debug.clearStage());
+        else
+          await tg(page, (h) => {
+            h.debug.clearStage();
+            h.debug.step(120);
+          });
         return s;
       },
       { timeout: 25_000, intervals: [250] },

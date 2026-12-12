@@ -15,6 +15,11 @@ export class LootViews {
 
   constructor(private readonly scene: THREE.Scene) {}
 
+  setColorblind(on: boolean): void {
+    this.ringMat.color.setHex(on ? 0xfb923c : 0xc084fc);
+    this.fillMat.color.setHex(on ? 0xf97316 : 0xa855f7);
+  }
+
   sync(loot: readonly Loot[], hazards: readonly Hazard[], alpha: number, time: number): void {
     const live = new Set<number>();
     for (const l of loot) {

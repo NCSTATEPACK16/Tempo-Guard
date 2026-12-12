@@ -5,8 +5,9 @@ export interface TgHook {
   enemies(): { kind: string; x: number; z: number }[];
   slow(): number;
   state(): string;
+  tutorialStep(): string | null;
   run(): { stage: number; runGems: number; heroHalfHearts: number };
-  debug: { killHero(): void; clearStage(): void };
+  debug: { killHero(): void; clearStage(): void; step(n: number): void };
   tick(): number;
   drawCalls(): number;
 }
