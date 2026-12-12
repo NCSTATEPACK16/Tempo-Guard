@@ -24,7 +24,11 @@ test('clearing every wave reaches the end of the quest', async ({ page }) => {
       async () => {
         const s = await tg(page, (h) => h.state());
         if (s === 'stageClear') await page.getByRole('button', { name: 'Continue' }).click();
-        else await tg(page, (h) => h.debug.clearStage());
+        else
+          await tg(page, (h) => {
+            h.debug.clearStage();
+            h.debug.step(120);
+          });
         return s;
       },
       { timeout: 25_000, intervals: [250] },

@@ -34,6 +34,7 @@ runRafLoop(game.loop, (alpha, delta) => game.render(alpha, delta));
     killHero: () => {
       game.run.world.hero.halfHearts = 0;
     },
+    step: (n: number) => game.debugStep(n),
     clearStage: () => {
       for (const e of game.run.world.enemies) game.run.world.damageEnemy(e, 9999, 0, 0);
     },

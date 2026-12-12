@@ -173,6 +173,11 @@ export class Game {
 
   // ---- simulation tick ----------------------------------------------------
 
+  /** Test hook: run `n` sim ticks synchronously (CI software rendering is slow). */
+  debugStep(n: number): void {
+    for (let i = 0; i < n; i++) this.tick();
+  }
+
   private tick(): void {
     const frame = this.input.poll();
     if (this.state === 'paused') {
