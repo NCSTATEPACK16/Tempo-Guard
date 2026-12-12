@@ -7,7 +7,8 @@ import { setupUpdateToast } from './ui/updateToast';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const world = new World(Date.now() >>> 0);
-const input = new InputManager(canvas);
+const uiRoot = document.getElementById('ui') as HTMLElement;
+const input = new InputManager(canvas, uiRoot);
 const view = new GameRenderer(canvas);
 const loop = new FixedLoop(() => world.step(input.poll()));
 

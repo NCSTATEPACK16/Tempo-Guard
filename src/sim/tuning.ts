@@ -26,8 +26,19 @@ export const TUNING = {
   },
   hitStop: { onHit: 4, onPerfectParry: 8, onBossStagger: 12 },
   chargedSpin: { holdTicks: 33 },
-  dash: { durationTicks: 12, iFrameStart: 2, iFrameEnd: 9, cooldownTicks: 30 },
-  hero: { halfHearts: 12, moveSpeed: 7.4, radius: 0.48, turnRate: 16, arenaMargin: 0.65 },
+  dash: { durationTicks: 12, iFrameStart: 2, iFrameEnd: 9, cooldownTicks: 30, speed: 16.5 },
+  combo: {
+    swingTicks: 11,
+    recoverTicks: 14, // min ticks between swings
+    chainWindowTicks: 33, // next press within this continues the combo
+    damage: [1, 1, 2],
+    range: [2.0, 2.0, 2.4],
+    arcCos: [0.25, 0.25, -0.2], // hit if dot(facing, toTarget) >= arcCos
+    knockback: [4, 4, 9],
+    finisherLunge: 0.6,
+  },
+  hurt: { invulnTicks: 60, knockback: 9 },
+  hero: { halfHearts: 12, moveSpeed: 7.4, attackMoveMult: 0.35, shieldMoveMult: 0.45, radius: 0.48, turnRate: 16, arenaMargin: 0.65 },
   starBolt: { charges: 3, rechargeTicks: 120 },
   gems: { bankRatio: 0.25 },
   shrine: { costs: { common: 15, rare: 25, epic: 40 }, offerCount: 3 },
