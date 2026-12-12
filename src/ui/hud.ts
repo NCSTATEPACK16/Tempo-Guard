@@ -1,0 +1,46 @@
+import { TUNING } from '../sim/tuning';
+import type { World } from '../sim/world';
+
+/** Minimal in-run HUD: hearts, Chrono gauge, Star-Bolt charges. Updates DOM only on change. */
+export class Hud {
+  readonly root: HTMLDivElement;
+  private readonly hearts: HTMLDivElement;
+  private readonly gaugeFill: HTMLDivElement;
+  private readonly bolts: HTMLDivElement;
+  private readonly slowEl: HTMLDivElement;
+  private last = '';
+
+  constructor(parent: HTMLElement) {
+    this.root = document.createElement('div');
+    this.root.className = 'hud';
+    this.root.innerHTML = `
+      <div class="hud-hearts" data-testid="hearts"></div>
+      <div class="hud-gauge" aria-label="Chrono gauge"><div class="hud-gauge-fill"></div></div>
+      <div class="hud-bolts"></div>
+      <div class="hud-slow" data-testid="slow">CHRONO SLOW</div>`;
+    parent.appendChild(this.root);
+    this.hearts = this.root.querySelector('.hud-hearts') as HTMLDivElement;
+    this.gaugeFill = this.root.querySelector('.hud-gauge-fill') as HTMLDivElement;
+    this.bolts = this.root.querySelector('.hud-bolts') as HTMLDivElement;
+    this.slowEl = this.root.querySelector('.hud-slow') as HTMLDivElement;
+  }
+
+  update(w: World): void {
+    const h = w.hero;
+    const key = `${h.halfHearts}|${Math.round(w.chronoGauge)}|${h.boltCharges}|${w.slowActive}`;
+    if (key === this.last) return;
+    this.last = key;
+    const max = TUNING.hero.halfHearts / 2;
+    let html = '';
+    for (let i = 0; i < max; i++) {
+      const v = h.halfHearts - i * 2;
+      html += `<span class="heart ${v >= 2 ? 'full' : v === 1 ? 'half' : 'empty'}"></span>`;
+    }
+    this.hearts.innerHTML = html;
+    this.gaugeFill.style.width = `${(w.chronoGauge / TUNING.chrono.gaugeMax) * 100}%`;
+    this.gaugeFill.classList.toggle('ready', w.chronoGauge >= TUNING.chrono.manualCost);
+    this.bolts.innerHTML = Array.from({ length: TUNING.starBolt.charges }, (_, i) => `<span class="bolt ${i < h.boltCharges ? 'on' : ''}"></span>`).join('');
+    this.slowEl.classList.toggle('on', w.slowActive);
+    document.body.classList.toggle('chrono-slow', w.slowActive);
+  }
+}

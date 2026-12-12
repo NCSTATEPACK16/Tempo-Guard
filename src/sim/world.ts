@@ -1,5 +1,6 @@
 import { ARENA_HALF_SIZE, PILLARS } from './arena';
-import type { Body, Enemy, EnemyKind, Hero, Projectile, SimEvent } from './entities';
+import { ENEMIES, PROJECTILE_LIFE, PROJECTILE_RADIUS } from './content/enemies';
+import type { Body, Enemy, EnemyKind, Faction, Hero, Projectile, SimEvent } from './entities';
 import { makeBody, snapshot } from './entities';
 import { emptyActions, type ActionName, type InputFrame } from './input';
 import { angleDelta, clamp } from './math';
@@ -14,6 +15,10 @@ export class World {
   tick = 0;
   /** Global hit-stop: while > 0 nothing advances (PRD §2.2). */
   freezeTicks = 0;
+  /** Chrono Slow remaining, in unscaled ticks (0 = inactive). */
+  slowTicks = 0;
+  chronoGauge = 0;
+  perfectParries = 0;
   readonly rng: Rng;
   readonly hero: Hero;
   enemies: Enemy[] = [];
@@ -64,25 +69,66 @@ export class World {
     this.freezeTicks = Math.max(this.freezeTicks, ticks);
   }
 
-  spawnEnemy(kind: EnemyKind, x: number, z: number, hp: number, radius = 0.5): Enemy {
+  spawnEnemy(kind: EnemyKind, x: number, z: number, hp?: number): Enemy {
+    const def = ENEMIES[kind];
     const e: Enemy = {
-      ...makeBody(x, z, radius, 0),
+      ...makeBody(x, z, def.radius, 0),
       id: this.nextId++,
       kind,
       faction: 'enemy',
-      hp,
-      maxHp: hp,
+      hp: hp ?? def.hp,
+      maxHp: hp ?? def.hp,
       vx: 0,
       vz: 0,
-      timeScale: 1,
-      aiTimer: 0,
+      timeScale: this.slowTicks > 0 ? TUNING.chrono.enemyTimeScale : 1,
+      aiTimer: def.shotCooldown ? this.rng.range(def.shotCooldown[0], def.shotCooldown[1]) : 0,
       aiState: 0,
       hurtTicks: 0,
-      animPhase: 0,
+      animPhase: this.rng.range(0, Math.PI * 2),
       dead: false,
     };
     this.enemies.push(e);
     return e;
+  }
+
+  spawnProjectile(faction: Faction, x: number, z: number, vx: number, vz: number, damage: number): Projectile {
+    const p: Projectile = {
+      ...makeBody(x, z, PROJECTILE_RADIUS, Math.atan2(vx, vz)),
+      id: this.nextId++,
+      faction,
+      vx,
+      vz,
+      damage,
+      timeScale: faction === 'enemy' && this.slowTicks > 0 ? TUNING.chrono.enemyTimeScale : 1,
+      life: PROJECTILE_LIFE,
+      reflected: false,
+      dead: false,
+    };
+    this.projectiles.push(p);
+    return p;
+  }
+
+  get slowActive(): boolean {
+    return this.slowTicks > 0;
+  }
+
+  /** Start Chrono Slow. Returns false if already active (cannot re-trigger). */
+  startSlow(): boolean {
+    if (this.slowTicks > 0) return false;
+    this.slowTicks = TUNING.chrono.slowDurationTicks;
+    this.applyTimeScales();
+    this.emit({ type: 'slowStart' });
+    return true;
+  }
+
+  private applyTimeScales(): void {
+    const s = this.slowTicks > 0 ? TUNING.chrono.enemyTimeScale : 1;
+    for (const e of this.enemies) e.timeScale = s;
+    for (const p of this.projectiles) p.timeScale = p.faction === 'enemy' ? s : 1;
+  }
+
+  addGauge(n: number): void {
+    this.chronoGauge = clamp(this.chronoGauge + n, 0, TUNING.chrono.gaugeMax);
   }
 
   get heroInvulnerable(): boolean {
@@ -103,8 +149,14 @@ export class World {
       this.freezeTicks--;
       return;
     }
+    this.applyTimeScales();
     this.stepHero(input);
     this.stepEnemies();
+    this.stepProjectiles();
+    if (this.slowTicks > 0 && --this.slowTicks === 0) {
+      this.applyTimeScales();
+      this.emit({ type: 'slowEnd' });
+    }
     this.enemies = this.enemies.filter((e) => !e.dead);
     this.projectiles = this.projectiles.filter((p) => !p.dead);
     for (const a of BUFFERED) if (this.buffer[a] > 0) this.buffer[a]--;
@@ -168,6 +220,23 @@ export class World {
       h.moving = false;
       collideArena(h, TUNING.hero.arenaMargin);
       return;
+    }
+
+    // Manual Chrono Slow: costs a full gauge.
+    if (this.consume('chrono') && this.slowTicks === 0 && this.chronoGauge >= TUNING.chrono.manualCost) {
+      this.chronoGauge -= TUNING.chrono.manualCost;
+      this.startSlow();
+    }
+
+    // Star-Bolt.
+    if (h.boltCharges > 0 && h.swingTicks === 0 && this.consume('bolt')) {
+      if (len > 0.12) h.facing = Math.atan2(mx, mz);
+      h.boltCharges--;
+      const fx = Math.sin(h.facing);
+      const fz = Math.cos(h.facing);
+      const sp = TUNING.starBolt.speed;
+      this.spawnProjectile('hero', h.x + fx * 0.7, h.z + fz * 0.7, fx * sp, fz * sp, TUNING.starBolt.damage);
+      this.emit({ type: 'bolt', x: h.x, z: h.z });
     }
 
     // Shield: raised while held; the raise tick opens the Perfect Parry window.
@@ -238,7 +307,10 @@ export class World {
       this.damageEnemy(e, c.damage[step] ?? 1, nx * kb, nz * kb);
       landed = true;
     }
-    if (landed) this.hitStop(TUNING.hitStop.onHit);
+    if (landed) {
+      this.hitStop(TUNING.hitStop.onHit);
+      this.addGauge(TUNING.chrono.gainMeleeHit);
+    }
   }
 
   damageEnemy(e: Enemy, amount: number, kx: number, kz: number): void {
@@ -256,7 +328,7 @@ export class World {
   /** Damage the hero (half-hearts). Returns true if it landed. */
   damageHero(halfHearts: number, fromX: number, fromZ: number): boolean {
     const h = this.hero;
-    if (this.heroInvulnerable || h.halfHearts <= 0) return false;
+    if (halfHearts <= 0 || this.heroInvulnerable || h.halfHearts <= 0) return false;
     h.halfHearts = Math.max(0, h.halfHearts - halfHearts);
     h.invulnTicks = TUNING.hurt.invulnTicks;
     const dx = h.x - fromX;
@@ -269,16 +341,118 @@ export class World {
   }
 
   private stepEnemies(): void {
+    const h = this.hero;
     for (const e of this.enemies) {
+      const def = ENEMIES[e.kind];
       const dt = FIXED_DT * e.timeScale;
       if (e.hurtTicks > 0) e.hurtTicks = Math.max(0, e.hurtTicks - e.timeScale);
-      e.x += e.vx * dt;
-      e.z += e.vz * dt;
-      const decay = Math.pow(0.001, dt);
+      e.animPhase += dt * 6;
+      const dx = h.x - e.x;
+      const dz = h.z - e.z;
+      const dist = Math.hypot(dx, dz) || 0.001;
+      const nx = dx / dist;
+      const nz = dz / dist;
+      if (e.kind !== 'dummy') e.facing = Math.atan2(nx, nz);
+
+      let moveX: number;
+      let moveZ: number;
+      if (def.keepAway !== undefined) {
+        // Ranged: hold distance and strafe; telegraph, then fire.
+        const dir = dist > def.keepAway + 1 ? 1 : dist < def.keepAway - 1.5 ? -0.8 : 0;
+        const strafe = Math.sin(e.animPhase * 0.35) * 0.5;
+        moveX = nx * dir - nz * strafe;
+        moveZ = nz * dir + nx * strafe;
+        if (e.aiState === 1) {
+          moveX = moveZ = 0; // planted while winding up
+        }
+        e.aiTimer -= dt;
+        if (e.aiState === 0 && e.aiTimer <= 0) {
+          e.aiState = 1;
+          e.aiTimer = def.windup ?? 0.5;
+        } else if (e.aiState === 1 && e.aiTimer <= 0) {
+          const sp = def.shotSpeed ?? 7;
+          this.spawnProjectile('enemy', e.x + nx * 0.6, e.z + nz * 0.6, nx * sp, nz * sp, def.shotDamage ?? 2);
+          this.emit({ type: 'shoot', x: e.x, z: e.z });
+          e.aiState = 0;
+          const cd = def.shotCooldown ?? [2, 3];
+          e.aiTimer = this.rng.range(cd[0], cd[1]);
+        }
+      } else {
+        moveX = nx;
+        moveZ = nz;
+      }
+      if (e.hurtTicks > 0) moveX = moveZ = 0; // brief stagger
+      e.x += (moveX * def.speed + e.vx) * dt;
+      e.z += (moveZ * def.speed + e.vz) * dt;
+      const decay = Math.pow(0.002, dt);
       e.vx *= decay;
       e.vz *= decay;
-      collideArena(e, 0.6);
+      collideArena(e, e.radius + 0.15);
+
+      if (def.contactDamage > 0 && dist < h.radius + e.radius) {
+        this.damageHero(def.contactDamage, e.x, e.z);
+      }
     }
+  }
+
+  private stepProjectiles(): void {
+    const h = this.hero;
+    for (const p of this.projectiles) {
+      if (p.dead) continue;
+      const dt = FIXED_DT * p.timeScale;
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.z += p.vz * dt;
+      if (p.life <= 0 || Math.abs(p.x) > ARENA_HALF_SIZE || Math.abs(p.z) > ARENA_HALF_SIZE) {
+        p.dead = true;
+        continue;
+      }
+      if (PILLARS.some((pil) => Math.hypot(p.x - pil.x, p.z - pil.z) < pil.radius + p.radius)) {
+        p.dead = true;
+        continue;
+      }
+      if (p.faction === 'hero') {
+        for (const e of this.enemies) {
+          if (e.dead || Math.hypot(p.x - e.x, p.z - e.z) >= e.radius + p.radius) continue;
+          const sp = Math.hypot(p.vx, p.vz) || 1;
+          this.damageEnemy(e, p.damage, (p.vx / sp) * 5, (p.vz / sp) * 5);
+          p.dead = true;
+          break;
+        }
+      } else if (Math.hypot(p.x - h.x, p.z - h.z) < h.radius + p.radius) {
+        this.resolveProjectileContact(p);
+      }
+    }
+  }
+
+  /** PRD §0.1 / AC-PARRY-1: Perfect Parry, block, or hit. */
+  private resolveProjectileContact(p: Projectile): void {
+    const h = this.hero;
+    // Shield only covers the front half.
+    const front = Math.sin(h.facing) * (p.x - h.x) + Math.cos(h.facing) * (p.z - h.z) > 0;
+    if (h.shieldUp && front) {
+      const sinceRaise = this.tick - h.shieldRaisedAt;
+      if (sinceRaise >= 0 && sinceRaise < TUNING.parry.windowTicks) {
+        // Perfect Parry: reflect at 1.5x, switch faction, trigger Slow.
+        p.vx *= -TUNING.parry.reflectSpeedMult;
+        p.vz *= -TUNING.parry.reflectSpeedMult;
+        p.faction = 'hero';
+        p.timeScale = 1;
+        p.reflected = true;
+        p.life = PROJECTILE_LIFE;
+        p.damage *= 2;
+        this.perfectParries++;
+        this.emit({ type: 'parry', x: p.x, z: p.z });
+        if (!this.startSlow()) this.addGauge(TUNING.chrono.gainPerfectParry);
+        this.hitStop(TUNING.hitStop.onPerfectParry);
+        return;
+      }
+      p.dead = true;
+      this.emit({ type: 'block', x: p.x, z: p.z });
+      this.damageHero(Math.floor(p.damage * TUNING.parry.blockDamageMult), p.x, p.z);
+      return;
+    }
+    if (this.damageHero(p.damage, p.x, p.z)) p.dead = true;
   }
 }
 
