@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { SimEvent } from '../sim/entities';
 import type { World } from '../sim/world';
 import { buildArena, type Arena } from './arena';
 import { disposeObject } from './dispose';
@@ -27,6 +28,9 @@ export class GameRenderer {
   private time = 0;
   private slowMix = 0;
   reducedMotion = false;
+  /** True between webglcontextlost and webglcontextrestored (AC-GL-1). */
+  contextLost = false;
+  onContextChange: (lost: boolean) => void = () => {};
   private readonly bgNormal = new THREE.Color(0x090b16);
   private readonly bgSlow = new THREE.Color(0x1e1240);
 
@@ -50,6 +54,17 @@ export class GameRenderer {
     this.loot = new LootViews(this.scene);
     this.vfx = new Vfx(this.scene, () => this.reducedMotion);
     this.resize();
+    // AC-GL-1: keep the context restorable; three.js re-creates GPU resources on restore.
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.contextLost = true;
+      this.onContextChange(true);
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.contextLost = false;
+      this.resize();
+      this.onContextChange(false);
+    });
   }
 
   private addLights(): void {
@@ -78,9 +93,10 @@ export class GameRenderer {
     this.camera.updateProjectionMatrix();
   }
 
-  render(world: World, alpha: number, frameDelta: number): void {
+  render(world: World, alpha: number, frameDelta: number, events: readonly SimEvent[] = []): void {
+    if (this.contextLost) return;
     this.time += frameDelta;
-    for (const e of world.drainEvents()) this.vfx.handle(e);
+    for (const e of events) this.vfx.handle(e);
     this.hero.sync(world.hero, alpha, this.time);
     this.enemies.sync(world.enemies, alpha);
     this.projectiles.sync(world.projectiles, alpha, this.time);

@@ -1,3 +1,5 @@
+import type { AudioEngine, SfxId } from './audio/types';
+import { NullAudio } from './audio/types';
 import { FixedLoop } from './engine/fixedLoop';
 import type { InputManager } from './input/manager';
 import type { GameRenderer } from './render/renderer';
@@ -7,6 +9,7 @@ import type { SaveStore } from './save/types';
 import { bankedGems } from './sim/economy';
 import { Run } from './sim/run';
 import { Tutorial } from './sim/tutorial';
+import type { SimEvent } from './sim/entities';
 import type { World } from './sim/world';
 import type { Hud } from './ui/hud';
 import { Screens } from './ui/screens';
@@ -46,6 +49,7 @@ export class Game {
     private readonly seedOverride?: number,
     save?: SaveData,
     private readonly store?: SaveStore,
+    private readonly audio: AudioEngine = new NullAudio(),
   ) {
     this.screens = new Screens(uiRoot);
     this.hints = new TutorialHints(uiRoot);
@@ -59,6 +63,21 @@ export class Game {
         void this.persist();
       }
     });
+    // Audio can only start from a user gesture; retry resume on every gesture (PRD §3.3).
+    const unlock = () => void this.audio.unlock().then(() => this.syncMusic());
+    window.addEventListener('pointerdown', unlock, { capture: true });
+    window.addEventListener('keydown', unlock, { capture: true });
+    window.addEventListener('pageshow', unlock);
+    this.view.onContextChange = (lost) => {
+      if (lost) {
+        this.pause();
+        this.screens.show('error', `<h2>Restoring graphics…</h2><p class="tagline">Your run is safe.</p>`, []);
+      } else if (this.state === 'paused') {
+        this.pause(true);
+      } else {
+        this.showTitle();
+      }
+    };
   }
 
   private newSeed(): number {
@@ -119,6 +138,8 @@ export class Game {
     this.input.setTouchOverride(s.touchOverride);
     this.view.reducedMotion = s.reducedMotion;
     this.view.setColorblind(s.colorblindMode);
+    this.audio.setVolumes({ master: s.masterVol, sfx: s.sfxVol, music: s.musicVol });
+    this.audio.setSoundInSilentMode(s.soundInSilentMode);
     document.body.classList.toggle('reduced-motion', s.reducedMotion);
   }
 
@@ -126,6 +147,7 @@ export class Game {
 
   showTitle(): void {
     this.state = 'title';
+    this.audio.stopMusic();
     this.tutorial = null;
     this.hints.hide();
     this.hud.setVisible(false);
@@ -146,6 +168,7 @@ export class Game {
   startTutorial(): void {
     this.tutorial = new Tutorial();
     this.state = 'firstRun';
+    this.syncMusic();
     this.screens.hide();
     this.hud.setVisible(true);
     this.loop.reset();
@@ -159,6 +182,7 @@ export class Game {
     this.hints.hide();
     this.run = Run.fromSnapshot(snap);
     this.state = 'playing';
+    this.syncMusic();
     this.screens.hide();
     this.hud.setVisible(true);
     this.loop.reset();
@@ -182,12 +206,16 @@ export class Game {
     this.hud.setVisible(true);
     this.loop.reset();
     this.checkpoint();
+    this.syncMusic();
   }
 
-  pause(): void {
-    if (this.state !== 'playing' && this.state !== 'firstRun') return;
-    this.pausedFrom = this.state;
-    this.state = 'paused';
+  pause(reshow = false): void {
+    if (!reshow) {
+      if (this.state !== 'playing' && this.state !== 'firstRun') return;
+      this.pausedFrom = this.state;
+      this.state = 'paused';
+      this.syncMusic();
+    }
     const buttons = [
       { label: 'Resume', id: 'resume', onClick: () => this.resume() },
       { label: 'Settings', id: 'settings', onClick: () => this.openSettings('paused') },
@@ -198,8 +226,9 @@ export class Game {
   }
 
   resume(): void {
-    if (this.state !== 'paused') return;
+    if (this.state !== 'paused' || this.view.contextLost) return;
     this.state = this.pausedFrom;
+    this.syncMusic();
     this.screens.hide();
     this.loop.reset();
   }
@@ -263,6 +292,36 @@ export class Game {
     ]);
   }
 
+  // ---- audio --------------------------------------------------------------
+
+  /** Stage music while a run is live; silence on menus and pause. */
+  private syncMusic(): void {
+    if (this.state === 'playing' || this.state === 'firstRun') this.audio.playMusic(this.run.stage > 3 ? 'boss' : 'stage');
+    else this.audio.stopMusic();
+  }
+
+  private static readonly EVENT_SFX: Partial<Record<SimEvent['type'], SfxId>> = {
+    swing: 'slash',
+    hit: 'hit',
+    enemyDie: 'enemyDie',
+    dash: 'dash',
+    heroHurt: 'hurt',
+    block: 'block',
+    parry: 'parry',
+    slowStart: 'chrono',
+    shoot: 'shoot',
+    bolt: 'bolt',
+    potBreak: 'pot',
+    cut: 'block',
+  };
+
+  private playEventSounds(events: readonly SimEvent[]): void {
+    for (const e of events) {
+      const id = e.type === 'pickup' ? (e.kind === 'gem' ? 'gem' : 'ui') : Game.EVENT_SFX[e.type];
+      if (id) this.audio.playSfx(id);
+    }
+  }
+
   // ---- simulation tick ----------------------------------------------------
 
   /** Test hook: run `n` sim ticks synchronously (CI software rendering is slow). */
@@ -309,6 +368,7 @@ export class Game {
 
   private onStageClear(): void {
     this.state = 'stageClear';
+    this.audio.playSfx('win');
     this.screens.show('stageClear', `<h2>Stage ${this.run.stage} clear!</h2>${this.statsHtml()}`, [
       {
         label: 'Continue',
@@ -326,6 +386,8 @@ export class Game {
 
   private onGameOver(): void {
     this.state = 'gameOver';
+    this.audio.stopMusic();
+    this.audio.playSfx('lose');
     const banked = bankedGems(this.run.world.runGems);
     this.endRun();
     this.screens.show('gameOver', `<h2>Game Over</h2>${this.statsHtml()}<p class="tagline">♦ ${banked} banked · ${this.save.progress.lifetimeGems} total</p>`, [
@@ -343,6 +405,8 @@ export class Game {
 
   private onWin(): void {
     this.state = 'win';
+    this.audio.stopMusic();
+    this.audio.playSfx('win');
     const firstWin = !this.save.progress.endlessUnlocked;
     this.save.progress.endlessUnlocked = true;
     this.endRun();
@@ -356,7 +420,11 @@ export class Game {
 
   render(alpha: number, delta: number): void {
     if (this.state === 'playing') this.save.stats.totalPlaySeconds += delta;
-    this.view.render(this.activeWorld, alpha, delta);
+    const world = this.activeWorld;
+    const events = world.drainEvents();
+    this.playEventSounds(events);
+    this.audio.setMusicRate(world.slowActive ? 0.8 : 1);
+    this.view.render(world, alpha, delta, events);
     this.hud.update(this.run, this.tutorial?.world);
     if (this.tutorial && this.state === 'firstRun') this.hints.update(this.tutorial.step, this.input.lastDevice);
   }
