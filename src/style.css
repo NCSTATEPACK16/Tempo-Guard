@@ -105,3 +105,5 @@ body.chrono-slow #ui::before { content: ''; position: absolute; inset: 0; pointe
 .card-name { font-weight: 700; }
 .card-text { font-size: 13px; flex: 1; color: #cbd5e1; }
 .card-cost { color: var(--gold); }
+.hs-tip { display: flex; gap: 10px; align-items: center; max-width: 520px; margin: 8px auto; padding: 8px 12px; border: 2px solid var(--gold); background: #1e293b; font-size: 14px; text-align: left; }
+.hs-tip button { min-width: 36px; padding: 4px 8px; }

@@ -52,6 +52,10 @@ runRafLoop(game.loop, (alpha, delta) => game.render(alpha, delta));
       game.run.world.runGems = n;
     },
     spawn: (kind: EnemyKind, x: number, z: number) => void game.run.world.spawnEnemy(kind, x, z),
+    unlockEndless: () => {
+      game.save.progress.endlessUnlocked = true;
+      game.showTitle();
+    },
     clearStage: () => {
       game.run.world.hero.halfHearts = game.run.world.hero.halfHearts > 0 ? TUNING.hero.halfHearts : 0;
       for (const e of game.run.world.enemies) game.run.world.damageEnemy(e, 9999, 0, 0);

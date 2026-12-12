@@ -7,8 +7,8 @@ export interface TgHook {
   state(): string;
   tutorialStep(): string | null;
   run(): { stage: number; runGems: number; heroHalfHearts: number; draftedCards: string[] };
-  save(): { currentRun: { stage: number; heroHalfHearts: number; runGems: number; chronoGauge: number } | null; progress: { lifetimeGems: number } };
-  debug: { killHero(): void; clearStage(): void; step(n: number): void; spawn(kind: string, x: number, z: number): void; setGems(n: number): void };
+  save(): { currentRun: { mode: string; stage: number; heroHalfHearts: number; runGems: number; chronoGauge: number } | null; progress: { lifetimeGems: number; bestEndlessWave: number; homeScreenTipDismissed: boolean } };
+  debug: { killHero(): void; clearStage(): void; step(n: number): void; spawn(kind: string, x: number, z: number): void; unlockEndless(): void; setGems(n: number): void };
   tick(): number;
   drawCalls(): number;
   audioState(): string;
