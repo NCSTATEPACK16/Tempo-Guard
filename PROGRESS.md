@@ -17,7 +17,7 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 - [x] 9. IndexedDB save, migrate + fixtures, CRC32 export/import, Continue — AC-SAVE-1..4, AC-CONTINUE-1
 - [x] 10. Audio port, 0.8× during Slow, resume suspended/interrupted, WebGL context loss — AC-AUDIO-1, AC-GL-1
 ### M3 — MVP content
-- [ ] 11. Armored Beetle, stages 2–3, Kronos Wyrm-Knight Phase 1
+- [x] 11. Armored Beetle, stages 2–3, Kronos Wyrm-Knight Phase 1
 - [ ] 12. Gem Shrine (6–8 cards), gem banking — AC-SHRINE-1, AC-GEM-1
 - [ ] 13. Endless Chrono Mode, Home Screen tip, storage.persist — AC-ENDLESS-1
 - [ ] 14. Perf pass: instancing, draw-call counter, dispose audit — AC-MEM-1
@@ -26,9 +26,12 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 (none)
 
 ## Next
-Slice 11 (M3 starts): Armored Beetle, stages 2–3, Kronos Wyrm-Knight Phase 1.
+Slice 12: Gem Shrine between stages, 6–8 cards incl. Mirror Shield, seeded draft (AC-SHRINE-1). Gem banking (AC-GEM-1) already landed in slice 9.
 
 ## Gotchas
+- Armored Beetle (aiState 0 approach → 1 windup → 2 charge → 3 dazed). Front armor (cos > `TUNING.beetle.frontArmorCos` against the hit direction) blocks damage unless it is dazed or Chrono Slow is active. Walls/pillars daze it; a Perfect Parry on a charge stuns it and triggers Slow.
+- Kronos Phase 1 (aiState 0 stalk, 1 orb ring, 2 lunge windup, 3 lunging, 4 ground slams, 9 stagger). It staggers every `TUNING.boss.staggerEvery` damage and takes only 15% knockback. Phase 2 is post-MVP.
+- e2e debug hook: `__tg.debug.spawn(kind, x, z)`.
 - Audio: `ChiptuneAudio` creates the AudioContext on the first pointerdown/keydown and retries `resume()` on every gesture and on `pageshow` (handles `suspended` and iOS `interrupted`). Music uses a lookahead scheduler; Chrono Slow sets music rate to 0.8×.
 - WebGL context loss: the renderer calls `preventDefault()`, the game pauses behind a "Restoring graphics…" screen, and returns to the pause menu when the context is restored.
 - `prototype/` was removed at the end of M2 (everything was ported); it is still available at tag `prototype-v0`.
@@ -55,6 +58,7 @@ Slice 11 (M3 starts): Armored Beetle, stages 2–3, Kronos Wyrm-Knight Phase 1.
 - Name check (2026-12-11, web search only): no game or trademark "Tempo Guard" found; nearest is TEMP-GUARD (USPTO 99530644, class 11, not games). "Tempoknight" exists on Nintendo Switch, which is why Tempo Knight was rejected. Owner should still run an official USPTO search before a store page.
 
 ## Manual verification (owner)
+- [ ] **Boss fairness:** reach Stage 3 and fight Kronos. Every attack (ring, lunge, slams) should be readable from its wind-up pulse, and the fight should take 1–3 minutes.
 - [ ] **iOS audio:** with the Silent switch on, the game is silent by default; turning on Settings → "Sound in silent mode" makes it audible. Lock the phone or take a call mid-run, come back, and tap: sound resumes.
 - [ ] **Music during Chrono Slow:** drops in pitch and tempo, then returns to normal.
 - [ ] **Gamepad:** pair a controller, check stick/D-pad move, A slash, B dash, LB shield, X bolt, Y chrono, Start pause.

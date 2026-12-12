@@ -71,6 +71,18 @@ export class Vfx {
         this.burst(e.x, 0.85, e.z, 0xfde68a, 18, 7);
         this.addShake(0.25);
         break;
+      case 'armor':
+        this.burst(e.x, 0.6, e.z, 0xfbbf24, 6, 3);
+        break;
+      case 'charge':
+        this.burst(e.x, 0.15, e.z, 0xd6d3d1, 10, 3);
+        this.addShake(0.08);
+        break;
+      case 'bossStagger':
+        this.arc(e.x, e.z, 0, 2.4, 0xe11d48, Math.PI * 2, 0.45, 1.6);
+        this.burst(e.x, 1.4, e.z, 0xfda4af, 22, 7);
+        this.addShake(0.4);
+        break;
       default:
         break;
     }

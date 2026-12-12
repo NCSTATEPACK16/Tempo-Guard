@@ -10,6 +10,7 @@ export class Hud {
   private readonly bolts: HTMLDivElement;
   private readonly slowEl: HTMLDivElement;
   private readonly right: HTMLDivElement;
+  private readonly boss: HTMLDivElement;
   private last = '';
 
   constructor(parent: HTMLElement) {
@@ -20,6 +21,11 @@ export class Hud {
       <div class="hud-gauge" aria-label="Chrono gauge"><div class="hud-gauge-fill"></div></div>
       <div class="hud-bolts"></div>
       <div class="hud-slow" data-testid="slow">CHRONO SLOW</div>`;
+    this.boss = document.createElement('div');
+    this.boss.className = 'hud-boss';
+    this.boss.dataset.testid = 'boss-bar';
+    this.boss.innerHTML = `<div class="hud-boss-name">Kronos Wyrm-Knight</div><div class="hud-boss-track"><div class="hud-boss-fill"></div></div>`;
+    parent.appendChild(this.boss);
     this.right = document.createElement('div');
     this.right.className = 'hud-right';
     this.right.innerHTML = `<div class="hud-stage" data-testid="stage"></div><div class="hud-gems" data-testid="gems"></div><div class="hud-score"></div>`;
@@ -33,6 +39,7 @@ export class Hud {
 
   setVisible(v: boolean): void {
     this.root.style.display = this.right.style.display = v ? '' : 'none';
+    if (!v) this.boss.classList.remove('on');
   }
 
   /** `override` shows a different world (the tutorial room) with the run's stage info hidden. */
@@ -40,7 +47,8 @@ export class Hud {
     const w = override ?? run.world;
     this.right.style.visibility = override ? 'hidden' : '';
     const h = w.hero;
-    const key = `${h.halfHearts}|${Math.round(w.chronoGauge)}|${h.boltCharges}|${w.slowActive}|${w.runGems}|${run.totalScore}|${run.stage}|${run.waveIndex}`;
+    const boss = w.enemies.find((e) => e.kind === 'boss');
+    const key = `${boss ? boss.hp : -1}|${h.halfHearts}|${Math.round(w.chronoGauge)}|${h.boltCharges}|${w.slowActive}|${w.runGems}|${run.totalScore}|${run.stage}|${run.waveIndex}`;
     if (key === this.last) return;
     this.last = key;
     const max = TUNING.hero.halfHearts / 2;
@@ -59,5 +67,7 @@ export class Hud {
     (this.right.children[1] as HTMLElement).textContent = `♦ ${w.runGems}`;
     (this.right.children[2] as HTMLElement).textContent = `${run.totalScore}`;
     document.body.classList.toggle('chrono-slow', w.slowActive);
+    this.boss.classList.toggle('on', !!boss);
+    if (boss) (this.boss.querySelector('.hud-boss-fill') as HTMLElement).style.width = `${(Math.max(0, boss.hp) / boss.maxHp) * 100}%`;
   }
 }

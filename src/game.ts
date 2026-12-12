@@ -296,7 +296,7 @@ export class Game {
 
   /** Stage music while a run is live; silence on menus and pause. */
   private syncMusic(): void {
-    if (this.state === 'playing' || this.state === 'firstRun') this.audio.playMusic(this.run.stage > 3 ? 'boss' : 'stage');
+    if (this.state === 'playing' || this.state === 'firstRun') this.audio.playMusic(this.run.world.enemies.some((e) => e.kind === 'boss') ? 'boss' : 'stage');
     else this.audio.stopMusic();
   }
 
@@ -313,6 +313,9 @@ export class Game {
     bolt: 'bolt',
     potBreak: 'pot',
     cut: 'block',
+    armor: 'block',
+    charge: 'dash',
+    bossStagger: 'hit',
   };
 
   private playEventSounds(events: readonly SimEvent[]): void {
@@ -424,6 +427,7 @@ export class Game {
     const events = world.drainEvents();
     this.playEventSounds(events);
     this.audio.setMusicRate(world.slowActive ? 0.8 : 1);
+    if (events.some((e) => e.type === 'enemyDie') || (this.state === 'playing' && world.tick % 60 === 0)) this.syncMusic();
     this.view.render(world, alpha, delta, events);
     this.hud.update(this.run, this.tutorial?.world);
     if (this.tutorial && this.state === 'firstRun') this.hints.update(this.tutorial.step, this.input.lastDevice);
