@@ -19,16 +19,18 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 ### M3 — MVP content
 - [x] 11. Armored Beetle, stages 2–3, Kronos Wyrm-Knight Phase 1
 - [x] 12. Gem Shrine (6–8 cards), gem banking — AC-SHRINE-1, AC-GEM-1
-- [ ] 13. Endless Chrono Mode, Home Screen tip, storage.persist — AC-ENDLESS-1
+- [x] 13. Endless Chrono Mode, Home Screen tip, storage.persist — AC-ENDLESS-1
 - [ ] 14. Perf pass: instancing, draw-call counter, dispose audit — AC-MEM-1
 
 ## In-flight
 (none)
 
 ## Next
-Slice 13: Endless Chrono Mode (AC-ENDLESS-1), unlocked by a quest win; Home Screen tip. (`storage.persist` after the first win already landed in slice 9.)
+Slice 14 (last M3 slice): perf pass — instancing, draw-call budget, dispose audit, AC-MEM-1 (20 reloads, flat heap). After it merges, M3 is done and the loop stops.
 
 ## Gotchas
+- Endless: `Run(seed, 'endless')` uses one world for the whole run. `run.stage` = waves cleared (the snapshot stores this), `run.endlessWave` = the wave on the field. Seeds use `Rng.derive(runSeed, 10000 + stage)`. Clearing a wave bumps `checkpointSerial`, and the game checkpoints on change. Endless has no Shrine (post-MVP idea: a Shrine every 5 waves).
+- Home Screen tip: shown on iOS (or with `?hstip`) when `sessionCount ≥ 2`, not already standalone, and not dismissed.
 - Gem Shrine: game state `shrine` replaces the old stage-clear screen. `draftOffer(runSeed, stage, owned)` uses `Rng.derive(runSeed, 1000 + stage)`, so it never shares a stream with stage spawns. Cards bought during a visit stay in the offer (shown as Owned) so the three cards never reshuffle.
 - Card effects are read from `world.cards` (a Set) at their hook points in world.ts. Magnitudes are in `TUNING.cards`. `Run.makeWorld` re-applies `draftedCards`, so cards survive stage changes and Continue.
 - Armored Beetle (aiState 0 approach → 1 windup → 2 charge → 3 dazed). Front armor (cos > `TUNING.beetle.frontArmorCos` against the hit direction) blocks damage unless it is dazed or Chrono Slow is active. Walls/pillars daze it; a Perfect Parry on a charge stuns it and triggers Slow.
@@ -60,6 +62,8 @@ Slice 13: Endless Chrono Mode (AC-ENDLESS-1), unlocked by a quest win; Home Scre
 - Name check (2026-12-11, web search only): no game or trademark "Tempo Guard" found; nearest is TEMP-GUARD (USPTO 99530644, class 11, not games). "Tempoknight" exists on Nintendo Switch, which is why Tempo Knight was rejected. Owner should still run an official USPTO search before a store page.
 
 ## Manual verification (owner)
+- [ ] **Home Screen tip on iPad Safari:** appears on the 2nd visit, not inside the installed Home Screen app, and stays gone after ✕.
+- [ ] **Endless difficulty curve:** wave 10+ should feel hard but fair.
 - [ ] **Shrine economy:** a normal Stage 1 clear should afford about one card. Check that the prices (15/25/40) feel right and that each card's effect is noticeable.
 - [ ] **Boss fairness:** reach Stage 3 and fight Kronos. Every attack (ring, lunge, slams) should be readable from its wind-up pulse, and the fight should take 1–3 minutes.
 - [ ] **iOS audio:** with the Silent switch on, the game is silent by default; turning on Settings → "Sound in silent mode" makes it audible. Lock the phone or take a call mid-run, come back, and tap: sound resumes.

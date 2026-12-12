@@ -1,6 +1,7 @@
 import { ARENA_HALF_SIZE, PILLARS } from './arena';
 import { cardById, type CardDef } from './content/cards';
 import { QUEST_STAGES, type StageDef } from './content/stages';
+import { endlessWave } from './endless';
 import { cardCost, draftOffer } from './shrine';
 import type { EnemyKind } from './entities';
 import type { InputFrame } from './input';
@@ -25,6 +26,9 @@ export interface RunSnapshot {
 const FIRST_WAVE_DELAY = 60;
 const WAVE_DELAY = 90;
 const CLEAR_DELAY = 75;
+/** Endless runs reuse the Sky Temple arena with a few pots; seeds sit apart from quest stages. */
+const ENDLESS_STAGE: StageDef = { name: 'Endless Chrono', pots: 4, waves: [] };
+const ENDLESS_STREAM = 10_000;
 
 /** One quest run: a sequence of stages, each a sequence of waves, played in a fresh World. */
 export class Run {
@@ -35,6 +39,8 @@ export class Run {
   waveIndex = -1;
   private waveTimer = FIRST_WAVE_DELAY;
   private clearTimer = -1;
+  /** Endless: bumped each time a wave is cleared (the game checkpoints on change). */
+  checkpointSerial = 0;
   draftedCards: string[];
   /** Cards bought at the current Shrine visit. */
   private boughtHere: string[] = [];
@@ -45,7 +51,8 @@ export class Run {
     readonly mode: RunMode = 'quest',
     snap?: RunSnapshot,
   ) {
-    this.stage = snap?.stage ?? 1;
+    // Quest: 1-based stage. Endless: waves cleared so far (the next wave is stage + 1).
+    this.stage = snap?.stage ?? (mode === 'endless' ? 0 : 1);
     this.draftedCards = snap ? [...snap.draftedCards] : [];
     this.world = this.makeWorld(snap);
   }
@@ -55,15 +62,20 @@ export class Run {
   }
 
   get stageDef(): StageDef {
-    return QUEST_STAGES[this.stage - 1] as StageDef;
+    return this.mode === 'endless' ? ENDLESS_STAGE : (QUEST_STAGES[this.stage - 1] as StageDef);
   }
 
   get totalStages(): number {
-    return QUEST_STAGES.length;
+    return this.mode === 'endless' ? Infinity : QUEST_STAGES.length;
   }
 
   get wavesInStage(): number {
     return this.stageDef.waves.length;
+  }
+
+  /** Endless: the wave currently on the field (or about to spawn). */
+  get endlessWave(): number {
+    return this.waveIndex >= 0 ? this.stage + 1 : this.stage;
   }
 
   snapshot(): RunSnapshot {
@@ -82,7 +94,8 @@ export class Run {
 
   private makeWorld(snap?: RunSnapshot): World {
     // Each stage gets its own deterministic stream: same seed + stage → same spawns.
-    const w = new World(Rng.derive(this.runSeed, this.stage).state);
+    const stream = this.mode === 'endless' ? ENDLESS_STREAM + this.stage : this.stage;
+    const w = new World(Rng.derive(this.runSeed, stream).state);
     if (snap) {
       w.hero.halfHearts = snap.heroHalfHearts;
       w.chronoGauge = snap.chronoGauge;
@@ -154,6 +167,10 @@ export class Run {
       return;
     }
     if (w.hostilesAlive > 0 || w.hazards.length > 0) return;
+    if (this.mode === 'endless') {
+      this.stepEndless();
+      return;
+    }
     if (--this.waveTimer > 0) return;
     if (this.waveIndex + 1 < this.wavesInStage) {
       this.waveIndex++;
@@ -161,6 +178,24 @@ export class Run {
       this.waveTimer = WAVE_DELAY;
     } else {
       this.clearTimer = CLEAR_DELAY;
+    }
+  }
+
+  /** Endless: clear → short breather → next, larger wave. Never ends except by death. */
+  private stepEndless(): void {
+    if (this.waveIndex >= 0) {
+      // The wave on the field was just cleared.
+      this.stage++;
+      this.waveIndex = -1;
+      this.waveTimer = WAVE_DELAY;
+      this.checkpointSerial++;
+      return;
+    }
+    if (--this.waveTimer > 0) return;
+    this.waveIndex = 0;
+    for (const s of endlessWave(this.stage + 1, this.world.rng)) {
+      const [x, z] = this.spawnPoint(this.world, 6, 1.5);
+      this.world.spawnEnemy(s.kind, x, z, s.hp);
     }
   }
 

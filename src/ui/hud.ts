@@ -63,7 +63,8 @@ export class Hud {
     this.bolts.innerHTML = Array.from({ length: TUNING.starBolt.charges }, (_, i) => `<span class="bolt ${i < h.boltCharges ? 'on' : ''}"></span>`).join('');
     this.slowEl.classList.toggle('on', w.slowActive);
     const wave = Math.max(0, run.waveIndex + 1);
-    (this.right.children[0] as HTMLElement).textContent = `Stage ${run.stage}/${run.totalStages} · Wave ${wave}/${run.wavesInStage}`;
+    (this.right.children[0] as HTMLElement).textContent =
+      run.mode === 'endless' ? `Endless · Wave ${run.endlessWave}` : `Stage ${run.stage}/${run.totalStages} · Wave ${wave}/${run.wavesInStage}`;
     (this.right.children[1] as HTMLElement).textContent = `♦ ${w.runGems}`;
     (this.right.children[2] as HTMLElement).textContent = `${run.totalScore}`;
     document.body.classList.toggle('chrono-slow', w.slowActive);

@@ -8,7 +8,7 @@ import { defaultSave, type SaveData, type Settings } from './save/schema';
 import type { SaveStore } from './save/types';
 import { bankedGems } from './sim/economy';
 import { cardCost } from './sim/shrine';
-import { Run } from './sim/run';
+import { Run, type RunMode } from './sim/run';
 import { Tutorial } from './sim/tutorial';
 import type { SimEvent } from './sim/entities';
 import type { World } from './sim/world';
@@ -129,6 +129,10 @@ export class Game {
     p.lifetimeGems += bankedGems(w.runGems);
     p.highScore = Math.max(p.highScore, this.run.totalScore);
     this.save.stats.perfectParries += w.perfectParries;
+    if (this.run.mode === 'endless') {
+      p.bestEndlessWave = Math.max(p.bestEndlessWave, this.run.stage);
+      this.save.stats.bestEndlessWave = Math.max(this.save.stats.bestEndlessWave, this.run.stage);
+    }
     this.save.currentRun = null;
     void this.persist();
   }
@@ -154,16 +158,44 @@ export class Game {
     this.hud.setVisible(false);
     this.screens.show(
       'title',
-      `<h1>Tempo Guard</h1><p class="tagline">Parry the shot. Slow the world. Strike back.</p>`,
+      `<h1>Tempo Guard</h1><p class="tagline">Parry the shot. Slow the world. Strike back.</p>${this.homeScreenTipHtml()}`,
       [
         ...(this.save.currentRun
-          ? [{ label: `Continue · Stage ${this.save.currentRun.stage}`, id: 'continue', onClick: () => this.continueRun() }]
+          ? [{ label: `Continue · ${this.continueLabel(this.save.currentRun)}`, id: 'continue', onClick: () => this.continueRun() }]
           : []),
         { label: this.save.currentRun ? 'New run' : 'Start', id: 'start', onClick: () => this.startRun() },
+        ...(this.save.progress.endlessUnlocked
+          ? [{ label: `Endless${this.save.progress.bestEndlessWave ? ` · best ${this.save.progress.bestEndlessWave}` : ''}`, id: 'endless', onClick: () => this.startRun('endless') }]
+          : []),
         { label: 'Tutorial', id: 'tutorial', onClick: () => this.startTutorial() },
         { label: 'Settings', id: 'settings', onClick: () => this.openSettings('title') },
       ],
     );
+  }
+
+  private continueLabel(r: { mode: RunMode; stage: number }): string {
+    return r.mode === 'endless' ? `Endless wave ${r.stage + 1}` : `Stage ${r.stage}`;
+  }
+
+  /**
+   * PRD §3.4: after the 2nd session on iOS Safari (not already a Home Screen app), a one-time
+   * dismissible tip, since Home Screen web apps are exempt from ITP's 7-day storage deletion.
+   */
+  private homeScreenTipHtml(): string {
+    const p = this.save.progress;
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+    const force = new URLSearchParams(location.search).has('hstip');
+    if (p.homeScreenTipDismissed || p.sessionCount < 2 || standalone || !(ios || force)) return '';
+    queueMicrotask(() =>
+      document.querySelector('[data-act="dismiss-tip"]')?.addEventListener('click', (e) => {
+        (e.currentTarget as HTMLElement).closest('.hs-tip')?.remove();
+        p.homeScreenTipDismissed = true;
+        void this.persist();
+      }),
+    );
+    return `<div class="hs-tip" data-testid="hs-tip" role="note">Add Tempo Guard to your Home Screen (Share → Add to Home Screen) to keep your progress safe.
+      <button type="button" data-act="dismiss-tip" aria-label="Dismiss tip">✕</button></div>`;
   }
 
   startTutorial(): void {
@@ -197,10 +229,10 @@ export class Game {
     this.startRun();
   }
 
-  startRun(): void {
+  startRun(mode: RunMode = 'quest'): void {
     this.tutorial = null;
     this.hints.hide();
-    this.run = new Run(this.newSeed());
+    this.run = new Run(this.newSeed(), mode);
     this.save.stats.runsStarted++;
     this.state = 'playing';
     this.screens.hide();
@@ -350,7 +382,9 @@ export class Game {
       if (this.tutorial.done) this.finishTutorial();
       return;
     }
+    const serial = this.run.checkpointSerial;
     this.run.step(frame);
+    if (this.run.checkpointSerial !== serial) this.checkpoint(); // Endless: between waves
     switch (this.run.status) {
       case 'lost':
         this.onGameOver();
@@ -368,7 +402,8 @@ export class Game {
 
   private statsHtml(): string {
     const r = this.run;
-    return `<div class="stats"><span>Stage</span><span>${r.stage}</span><span>Gems</span><span>♦ ${r.world.runGems}</span><span>Score</span><span>${r.totalScore}</span></div>`;
+    const where = r.mode === 'endless' ? `<span>Waves cleared</span><span>${r.stage}</span>` : `<span>Stage</span><span>${r.stage}</span>`;
+    return `<div class="stats">${where}<span>Gems</span><span>♦ ${r.world.runGems}</span><span>Score</span><span>${r.totalScore}</span></div>`;
   }
 
   /** Stage clear → Gem Shrine (PRD §3.1): pick up to any number of the 3 offered cards. */
@@ -422,13 +457,14 @@ export class Game {
     this.audio.playSfx('lose');
     const banked = bankedGems(this.run.world.runGems);
     this.endRun();
-    this.screens.show('gameOver', `<h2>Game Over</h2>${this.statsHtml()}<p class="tagline">♦ ${banked} banked · ${this.save.progress.lifetimeGems} total</p>`, [
+    const title = this.run.mode === 'endless' ? `Wave ${this.run.endlessWave}` : 'Game Over';
+    this.screens.show('gameOver', `<h2>${title}</h2>${this.statsHtml()}<p class="tagline">♦ ${banked} banked · ${this.save.progress.lifetimeGems} total</p>`, [
       {
         label: 'Retry',
         id: 'retry',
         onClick: () => {
           this.save.stats.retriesAfterGameOver++;
-          this.startRun();
+          this.startRun(this.run.mode);
         },
       },
       { label: 'Title', id: 'title', onClick: () => this.showTitle() },
