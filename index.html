@@ -7,11 +7,32 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Tempo Guard</title>
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <style>
+      #boot-error{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#0b1026;color:#f8fafc;font-family:ui-monospace,Menlo,monospace;z-index:10}
+      #boot-error.show{display:flex}
+      #boot-error button{min-width:44px;min-height:44px;padding:10px 22px;font:inherit;color:#f8fafc;background:#1e293b;border:3px solid #38bdf8;border-radius:6px}
+    </style>
+    <script>
+      // Error state (PRD §3.1): shown if a bundled script or stylesheet fails to load.
+      window.addEventListener('error', function (e) {
+        var t = e.target;
+        if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) {
+          var el = document.getElementById('boot-error');
+          if (el) el.classList.add('show');
+        }
+      }, true);
+    </script>
     
   </head>
   <body>
     <canvas id="game"></canvas>
     <div id="ui"></div>
+    <div id="boot-error" role="alert" data-screen="error">
+      <h2>Something went wrong loading the game.</h2>
+      <p>Check your connection and try again.</p>
+      <button type="button" onclick="location.reload()">Retry</button>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
