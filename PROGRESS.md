@@ -9,7 +9,7 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 - [x] 3. vite-plugin-pwa (prompt + update toast), netlify.toml, Playwright smoke, GitHub Actions CI — AC-BUILD-1, AC-CI-1
 ### M1 — Feel spike
 - [x] 4. Render layer: all prototype models + arena ported to TS, camera follow, hero movement sim, keyboard/mouse input
-- [ ] 5. Hero sim: move, 3-hit combo, dash + i-frames, hit-stop; keyboard/touch/gamepad
+- [x] 5. Hero sim: move, 3-hit combo, dash + i-frames, hit-stop; keyboard/touch/gamepad
 - [ ] 6. Imp + projectiles, Perfect Parry, reflect, Chrono Slow — AC-PARRY-1, AC-SLOW-1/2, AC-LOOP-3
 ### M2 — Vertical slice
 - [ ] 7. Slime + Wisp Mage, Sky Temple stage 1, hearts, gems, win/lose/retry, HUD
@@ -26,9 +26,11 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 (none)
 
 ## Next
-Slice 5: 3-hit combo, dash + i-frames, hit-stop; touch + gamepad sources.
+Slice 6: Imp enemy + projectiles, Perfect Parry, reflect, Chrono Slow (AC-PARRY-1, AC-SLOW-1/2, AC-LOOP-3).
 
 ## Gotchas
+- Input buffer: every action press is remembered for `inputBufferTicks` (4) ticks, so presses during recovery or hit-stop are not lost.
+- `World.drainEvents()` returns sim events (swing, hit, parry...) for render/audio; drain once per frame.
 - `window.__tg` is a read-only debug hook used by Playwright (hero position, tick, draw calls).
 - Bundle: main JS ~140 KB gzip (budget 1.5 MB).
 - Arena geometry (`ARENA_HALF_SIZE`, `PILLARS`) lives in `src/sim/arena.ts` so collision and rendering share it.
@@ -38,5 +40,7 @@ Slice 5: 3-hit combo, dash + i-frames, hit-stop; touch + gamepad sources.
 - Name check (2026-12-11, web search only): no game or trademark "Tempo Guard" found; nearest is TEMP-GUARD (USPTO 99530644, class 11, not games). "Tempoknight" exists on Nintendo Switch, which is why Tempo Knight was rejected. Owner should still run an official USPTO search before a store page.
 
 ## Manual verification (owner)
-- [ ] **Netlify (after M3 is merged, per owner):** create a site from the GitHub repo (Netlify reads `netlify.toml`: build `npm run build`, publish `dist`). Every merge to `main` then deploys. Optional: enable deploy previews for PRs.
+- [ ] **Gamepad:** pair a controller, check stick/D-pad move, A slash, B dash, LB shield, X bolt, Y chrono, Start pause.
+- [ ] **Touch feel (M1 exit):** on the weakest iPad, after 5 min of practice land ≥ 7/10 Perfect Parries on Imp shots (available after slice 6).
+- [x] **Netlify:** site `tempo-gaurd` is connected; every PR gets a deploy preview. (Note: the site slug is spelled "gaurd".)
 - [ ] **PWA install on iPad:** open the Netlify URL in Safari → Share → Add to Home Screen; launch it, confirm it opens fullscreen with the shield icon and works in Airplane Mode after one online load.
