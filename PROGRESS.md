@@ -5,7 +5,7 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 ## Slices
 ### M0 — Scaffold
 - [x] 1. Vite + TS + three 0.187 pinned, ESLint sim rules, vitest, CLAUDE.md/AGENTS.md, rename to Tempo Guard
-- [ ] 2. Fixed 1/60 loop (clamp, substeps, interpolation alpha), `rng.ts`, input/audio/save interfaces — AC-LOOP-1/2
+- [x] 2. Fixed 1/60 loop (clamp, substeps, interpolation alpha), `rng.ts`, input/audio/save interfaces — AC-LOOP-1/2
 - [ ] 3. vite-plugin-pwa (prompt + update toast), netlify.toml, Playwright smoke, GitHub Actions CI — AC-BUILD-1, AC-CI-1
 ### M1 — Feel spike
 - [ ] 4. Render layer: hero/imp models + arena ported from prototype, camera follow
@@ -26,7 +26,7 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 (none)
 
 ## Next
-Slice 2.
+Slice 3.
 
 ## Gotchas
 - TypeScript pinned to 6.0.x: typescript-eslint 8.75 does not support TS 7 yet.
