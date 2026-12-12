@@ -1,0 +1,51 @@
+{
+  "saveVersion": 1,
+  "progress": {
+    "bestStage": 1,
+    "bestEndlessWave": 0,
+    "highScore": 3400,
+    "lifetimeGems": 17,
+    "unlockedSkins": [
+      "default"
+    ],
+    "unlockedWeapons": [
+      "default"
+    ],
+    "selectedSkin": "default",
+    "selectedWeapon": "default",
+    "endlessUnlocked": false,
+    "sessionCount": 3,
+    "homeScreenTipDismissed": false,
+    "tutorialDone": true
+  },
+  "currentRun": {
+    "runSeed": 123,
+    "mode": "quest",
+    "stage": 1,
+    "heroHalfHearts": 9,
+    "chronoGauge": 35,
+    "starBoltCharges": 2,
+    "runGems": 12,
+    "draftedCards": []
+  },
+  "settings": {
+    "masterVol": 0.8,
+    "sfxVol": 0.7,
+    "musicVol": 0.6,
+    "soundInSilentMode": false,
+    "reducedMotion": true,
+    "colorblindMode": false,
+    "touchOverride": "auto"
+  },
+  "stats": {
+    "sessions": 3,
+    "totalPlaySeconds": 600,
+    "runsStarted": 2,
+    "retriesAfterGameOver": 1,
+    "perfectParries": 5,
+    "bossReached": 0,
+    "bossDefeated": 0,
+    "bestEndlessWave": 0
+  },
+  "updatedAt": "2026-12-11T00:00:00.000Z"
+}
