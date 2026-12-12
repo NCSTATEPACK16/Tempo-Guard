@@ -32,3 +32,11 @@ test('shows the Error UI when the game bundle fails with HTTP 500', async ({ pag
   await page.goto('/');
   await expect(page.locator('#boot-error')).toBeVisible();
 });
+
+test('feel spike spawns Imps that enter the arena', async ({ page }) => {
+  await page.goto('/?seed=7');
+  await waitForBoot(page);
+  await page.waitForFunction(() => (window as unknown as { __tg: { enemies(): unknown[] } }).__tg.enemies().length >= 2);
+  const kinds = await tg(page, (h) => h.enemies().map((e) => e.kind));
+  expect(kinds).toContain('imp');
+});

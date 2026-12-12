@@ -10,7 +10,7 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 ### M1 — Feel spike
 - [x] 4. Render layer: all prototype models + arena ported to TS, camera follow, hero movement sim, keyboard/mouse input
 - [x] 5. Hero sim: move, 3-hit combo, dash + i-frames, hit-stop; keyboard/touch/gamepad
-- [ ] 6. Imp + projectiles, Perfect Parry, reflect, Chrono Slow — AC-PARRY-1, AC-SLOW-1/2, AC-LOOP-3
+- [x] 6. Imp + projectiles, Perfect Parry, reflect, Chrono Slow — AC-PARRY-1, AC-SLOW-1/2, AC-LOOP-3
 ### M2 — Vertical slice
 - [ ] 7. Slime + Wisp Mage, Sky Temple stage 1, hearts, gems, win/lose/retry, HUD
 - [ ] 8. UI state machine, tutorial room, pause on hidden, Settings, safe-area HUD, rotate screen — AC-VIEW-1/2
@@ -26,9 +26,14 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 (none)
 
 ## Next
-Slice 6: Imp enemy + projectiles, Perfect Parry, reflect, Chrono Slow (AC-PARRY-1, AC-SLOW-1/2, AC-LOOP-3).
+Slice 7 (M2 starts): Slime + Wisp Mage, Sky Temple stage 1, hearts/gems, win/lose/retry, HUD.
 
 ## Gotchas
+- **PRD conflict resolved:** §0.1 says Perfect Parry gives +35 gauge, but AC-PARRY-1 says "gauge unchanged". Implemented: a parry that *triggers* Slow leaves the gauge unchanged; a parry during an already-active Slow (which cannot re-trigger) grants +35.
+- The shield only blocks or parries projectiles from the front half.
+- A reflected projectile does 2× damage.
+- Debug URL params: `?seed=N` fixes the RNG seed; `?empty` disables the spike spawner.
+- M1 uses `SpikeDirector` (2 Imps + 1 Slime, infinite hearts). It is replaced by stage logic in slice 7.
 - Input buffer: every action press is remembered for `inputBufferTicks` (4) ticks, so presses during recovery or hit-stop are not lost.
 - `World.drainEvents()` returns sim events (swing, hit, parry...) for render/audio; drain once per frame.
 - `window.__tg` is a read-only debug hook used by Playwright (hero position, tick, draw calls).

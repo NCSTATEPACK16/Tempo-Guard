@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import type { World } from '../sim/world';
 import { buildArena, type Arena } from './arena';
 import { disposeObject } from './dispose';
+import { EnemyViews } from './enemyView';
 import { HeroView } from './heroView';
+import { ProjectileViews } from './projectileView';
+import { Vfx } from './vfx';
 
 const CAM_HEIGHT = 14.8;
 const CAM_BACK = 14.2;
@@ -16,7 +19,14 @@ export class GameRenderer {
   readonly camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.5, 120);
   private readonly arena: Arena;
   private readonly hero: HeroView;
+  private readonly enemies: EnemyViews;
+  private readonly projectiles: ProjectileViews;
+  readonly vfx: Vfx;
   private time = 0;
+  private slowMix = 0;
+  reducedMotion = false;
+  private readonly bgNormal = new THREE.Color(0x090b16);
+  private readonly bgSlow = new THREE.Color(0x1e1240);
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -33,6 +43,9 @@ export class GameRenderer {
     this.addLights();
     this.arena = buildArena(this.scene);
     this.hero = new HeroView(this.scene);
+    this.enemies = new EnemyViews(this.scene);
+    this.projectiles = new ProjectileViews(this.scene);
+    this.vfx = new Vfx(this.scene, () => this.reducedMotion);
     this.resize();
   }
 
@@ -64,14 +77,28 @@ export class GameRenderer {
 
   render(world: World, alpha: number, frameDelta: number): void {
     this.time += frameDelta;
+    for (const e of world.drainEvents()) this.vfx.handle(e);
     this.hero.sync(world.hero, alpha, this.time);
+    this.enemies.sync(world.enemies, alpha);
+    this.projectiles.sync(world.projectiles, alpha, this.time);
+    this.vfx.update(frameDelta);
     this.animateArena();
+    // Chrono Slow tint (renders keep running during hit-stop).
+    this.slowMix += ((world.slowActive ? 1 : 0) - this.slowMix) * Math.min(1, frameDelta * 8);
+    const bg = this.scene.background as THREE.Color;
+    bg.copy(this.bgNormal).lerp(this.bgSlow, this.slowMix);
+    (this.scene.fog as THREE.FogExp2).color.copy(bg);
+    this.renderer.toneMappingExposure = 1.1 - this.slowMix * 0.15;
     const hx = this.hero.model.root.position.x;
     const hz = this.hero.model.root.position.z;
     const k = Math.min(1, frameDelta * 6);
     this.camera.position.x += (hx * CAM_FOLLOW - this.camera.position.x) * k;
     this.camera.position.z += (hz * CAM_FOLLOW + CAM_BACK - this.camera.position.z) * k;
     this.camera.position.y = CAM_HEIGHT;
+    if (this.vfx.shake > 0) {
+      this.camera.position.x += (Math.random() - 0.5) * this.vfx.shake;
+      this.camera.position.y += (Math.random() - 0.5) * this.vfx.shake;
+    }
     this.camera.lookAt(hx * CAM_LOOK, 0.5, hz * CAM_LOOK);
     this.renderer.render(this.scene, this.camera);
   }
@@ -92,6 +119,9 @@ export class GameRenderer {
   }
 
   dispose(): void {
+    this.enemies.dispose();
+    this.projectiles.dispose();
+    this.vfx.dispose();
     disposeObject(this.scene);
     this.renderer.dispose();
   }

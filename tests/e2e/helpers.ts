@@ -1,7 +1,9 @@
 import type { Page } from '@playwright/test';
 
 export interface TgHook {
-  hero(): { x: number; z: number };
+  hero(): { x: number; z: number; halfHearts: number };
+  enemies(): { kind: string; x: number; z: number }[];
+  slow(): number;
   tick(): number;
   drawCalls(): number;
 }

@@ -38,3 +38,19 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 .btn-bolt { width: 56px; height: 56px; right: 180px; bottom: 8px; }
 .btn-chrono { width: 60px; height: 60px; right: 84px; bottom: 92px; border-color: #a78bfa; }
 .touch-pause { width: 48px; height: 48px; top: var(--safe-top); right: var(--safe-right); border-radius: 8px; }
+
+/* ---- HUD ---- */
+.hud { position: absolute; top: var(--safe-top); left: var(--safe-left); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.hud-hearts { display: flex; gap: 4px; }
+.heart { width: 20px; height: 18px; background: #ef4444; clip-path: polygon(50% 100%, 0 40%, 0 15%, 15% 0, 35% 0, 50% 15%, 65% 0, 85% 0, 100% 15%, 100% 40%); }
+.heart.half { background: linear-gradient(90deg, #ef4444 50%, #334155 50%); }
+.heart.empty { background: #334155; }
+.hud-gauge { width: 140px; height: 10px; background: #1e293b; border: 2px solid #475569; }
+.hud-gauge-fill { height: 100%; width: 0; background: #a78bfa; transition: width 0.1s linear; }
+.hud-gauge-fill.ready { background: #fbbf24; }
+.hud-bolts { display: flex; gap: 4px; }
+.bolt { width: 10px; height: 10px; transform: rotate(45deg); background: #334155; }
+.bolt.on { background: #7dd3fc; }
+.hud-slow { opacity: 0; font-weight: 700; color: #c4b5fd; letter-spacing: 0.1em; transition: opacity 0.15s; }
+.hud-slow.on { opacity: 1; }
+body.chrono-slow #ui::before { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 120px 30px rgba(124, 58, 237, 0.45); }
