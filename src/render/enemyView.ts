@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Enemy, EnemyKind } from '../sim/entities';
 import { lerp, lerpAngle } from '../sim/math';
+import { compactModel } from './compact';
 import { disposeObject } from './dispose';
 import {
   createBeetleModel,
@@ -62,6 +63,7 @@ export class EnemyViews {
       let m = this.views.get(e.id);
       if (!m) {
         m = FACTORIES[e.kind]();
+        compactModel(m.root, Object.values(m.parts) as THREE.Object3D[]);
         this.scene.add(m.root);
         this.views.set(e.id, m);
       }

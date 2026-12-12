@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { SimEvent } from '../sim/entities';
 import type { World } from '../sim/world';
 import { buildArena, type Arena } from './arena';
+import { compactModel } from './compact';
 import { disposeObject } from './dispose';
 import { EnemyViews } from './enemyView';
 import { HeroView } from './heroView';
@@ -31,6 +32,9 @@ export class GameRenderer {
   /** True between webglcontextlost and webglcontextrestored (AC-GL-1). */
   contextLost = false;
   onContextChange: (lost: boolean) => void = () => {};
+  /** One instanced draw for every character's blob shadow. */
+  private readonly blobs: THREE.InstancedMesh;
+  private readonly tmp = new THREE.Object3D();
   private readonly bgNormal = new THREE.Color(0x090b16);
   private readonly bgSlow = new THREE.Color(0x1e1240);
 
@@ -48,6 +52,23 @@ export class GameRenderer {
     this.camera.lookAt(0, 0, 0);
     this.addLights();
     this.arena = buildArena(this.scene);
+    const a = this.arena;
+    compactModel(a.group, [a.runeRing, a.innerRune, a.stars, ...a.torches.map((t) => t.flame)]);
+    // Only the static arena casts real shadows, so the shadow map is drawn once, not every frame.
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
+    a.group.traverse((o) => {
+      if (o !== a.runeRing && o !== a.innerRune && !a.torches.some((t) => t.flame === o)) o.matrixAutoUpdate = false;
+      o.updateMatrix();
+    });
+    this.blobs = new THREE.InstancedMesh(
+      new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false }),
+      96,
+    );
+    this.blobs.frustumCulled = false;
+    this.blobs.renderOrder = -1;
+    this.scene.add(this.blobs);
     this.hero = new HeroView(this.scene);
     this.enemies = new EnemyViews(this.scene);
     this.projectiles = new ProjectileViews(this.scene);
@@ -62,6 +83,7 @@ export class GameRenderer {
     });
     canvas.addEventListener('webglcontextrestored', () => {
       this.contextLost = false;
+      this.renderer.shadowMap.needsUpdate = true;
       this.resize();
       this.onContextChange(false);
     });
@@ -102,6 +124,7 @@ export class GameRenderer {
     this.projectiles.sync(world.projectiles, alpha, this.time);
     this.loot.sync(world.loot, world.hazards, alpha, this.time);
     this.vfx.update(frameDelta);
+    this.updateBlobs(world, alpha);
     this.animateArena();
     // Chrono Slow tint (renders keep running during hit-stop).
     this.slowMix += ((world.slowActive ? 1 : 0) - this.slowMix) * Math.min(1, frameDelta * 8);
@@ -134,9 +157,33 @@ export class GameRenderer {
     this.arena.innerRune.rotation.z = -t * 0.4;
   }
 
+  private updateBlobs(world: World, alpha: number): void {
+    let n = 0;
+    const put = (x: number, z: number, r: number) => {
+      if (n >= this.blobs.instanceMatrix.count) return;
+      this.tmp.position.set(x, 0.03, z);
+      this.tmp.scale.setScalar(r);
+      this.tmp.updateMatrix();
+      this.blobs.setMatrixAt(n++, this.tmp.matrix);
+    };
+    const h = world.hero;
+    put(h.prevX + (h.x - h.prevX) * alpha, h.prevZ + (h.z - h.prevZ) * alpha, h.radius * 1.15);
+    for (const e of world.enemies) put(e.prevX + (e.x - e.prevX) * alpha, e.prevZ + (e.z - e.prevZ) * alpha, e.radius * 1.1);
+    this.blobs.count = n;
+    this.blobs.instanceMatrix.needsUpdate = true;
+  }
+
   setColorblind(on: boolean): void {
     this.projectiles.setColorblind(on);
     this.loot.setColorblind(on);
+  }
+
+  /** AC-MEM-1 probe: live GPU geometries/textures and the last frame's draw calls. */
+  get memory(): { geometries: number; textures: number; calls: number; objects: number } {
+    let objects = 0;
+    this.scene.traverse(() => objects++);
+    const m = this.renderer.info.memory;
+    return { geometries: m.geometries, textures: m.textures, calls: this.renderer.info.render.calls, objects };
   }
 
   get drawCalls(): number {
@@ -144,6 +191,10 @@ export class GameRenderer {
   }
 
   dispose(): void {
+    this.scene.remove(this.blobs);
+    this.blobs.geometry.dispose();
+    (this.blobs.material as THREE.Material).dispose();
+    this.blobs.dispose();
     this.enemies.dispose();
     this.projectiles.dispose();
     this.loot.dispose();

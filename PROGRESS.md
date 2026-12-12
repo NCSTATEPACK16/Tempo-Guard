@@ -20,15 +20,18 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 - [x] 11. Armored Beetle, stages 2–3, Kronos Wyrm-Knight Phase 1
 - [x] 12. Gem Shrine (6–8 cards), gem banking — AC-SHRINE-1, AC-GEM-1
 - [x] 13. Endless Chrono Mode, Home Screen tip, storage.persist — AC-ENDLESS-1
-- [ ] 14. Perf pass: instancing, draw-call counter, dispose audit — AC-MEM-1
+- [x] 14. Perf pass: instancing, draw-call counter, dispose audit — AC-MEM-1
 
 ## In-flight
 (none)
 
 ## Next
-Slice 14 (last M3 slice): perf pass — instancing, draw-call budget, dispose audit, AC-MEM-1 (20 reloads, flat heap). After it merges, M3 is done and the loop stops.
+M3 is complete. Next up (owner-driven): M4 web launch — Netlify production deploy, offline PWA verification on device, itch.io page, launch post. The Manual verification list below is the gate.
 
 ## Gotchas
+- Draw calls (PRD ≤ 150): characters use blob shadows (one InstancedMesh); only the static arena casts real shadows, and the shadow map renders once (`shadowMap.autoUpdate = false`, re-flagged on context restore). Static arena objects have `matrixAutoUpdate = false`. If you add a moving shadow caster, it will NOT update; use a blob instead.
+- `compactModel(root, keep)` merges same-material leaf meshes; pass every animated part in `keep`. Particles are a single InstancedMesh (capacity 512).
+- Measured headless (SwiftShader): idle 103 → 48 calls; stress scene (13 enemies + boss) 411 → 148. AC-MEM-1 covers 20 restarts. `__tg.memory()` exposes geometries/textures/calls.
 - Endless: `Run(seed, 'endless')` uses one world for the whole run. `run.stage` = waves cleared (the snapshot stores this), `run.endlessWave` = the wave on the field. Seeds use `Rng.derive(runSeed, 10000 + stage)`. Clearing a wave bumps `checkpointSerial`, and the game checkpoints on change. Endless has no Shrine (post-MVP idea: a Shrine every 5 waves).
 - Home Screen tip: shown on iOS (or with `?hstip`) when `sessionCount ≥ 2`, not already standalone, and not dismissed.
 - Gem Shrine: game state `shrine` replaces the old stage-clear screen. `draftOffer(runSeed, stage, owned)` uses `Rng.derive(runSeed, 1000 + stage)`, so it never shares a stream with stage spawns. Cards bought during a visit stay in the offer (shown as Owned) so the three cards never reshuffle.
@@ -62,6 +65,7 @@ Slice 14 (last M3 slice): perf pass — instancing, draw-call budget, dispose au
 - Name check (2026-12-11, web search only): no game or trademark "Tempo Guard" found; nearest is TEMP-GUARD (USPTO 99530644, class 11, not games). "Tempoknight" exists on Nintendo Switch, which is why Tempo Knight was rejected. Owner should still run an official USPTO search before a store page.
 
 ## Manual verification (owner)
+- [ ] **Perf on the weakest iPad (PRD §3.2):** ≥ 55 fps over 5 minutes, and ≤ 150 draw calls (`__tg.memory().calls` in the Safari Web Inspector console) during Stage 3 and Endless wave 10.
 - [ ] **Home Screen tip on iPad Safari:** appears on the 2nd visit, not inside the installed Home Screen app, and stays gone after ✕.
 - [ ] **Endless difficulty curve:** wave 10+ should feel hard but fair.
 - [ ] **Shrine economy:** a normal Stage 1 clear should afford about one card. Check that the prices (15/25/40) feel right and that each card's effect is noticeable.

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { lerp, lerpAngle } from '../sim/math';
 import { TUNING } from '../sim/tuning';
 import type { Hero } from '../sim/world';
+import { compactModel } from './compact';
 import { createHeroModel } from './models';
 
 type HeroModel = ReturnType<typeof createHeroModel>;
@@ -10,6 +11,7 @@ export class HeroView {
   readonly model: HeroModel = createHeroModel();
 
   constructor(scene: THREE.Scene) {
+    compactModel(this.model.root, Object.values(this.model.parts) as THREE.Object3D[]);
     scene.add(this.model.root);
   }
 

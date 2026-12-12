@@ -35,6 +35,7 @@ runRafLoop(game.loop, (alpha, delta) => game.render(alpha, delta));
   hero: () => ({ x: game.activeWorld.hero.x, z: game.activeWorld.hero.z, halfHearts: game.activeWorld.hero.halfHearts }),
   tick: () => game.activeWorld.tick,
   drawCalls: () => view.drawCalls,
+  memory: () => view.memory,
   audioState: () => audio?.ctx?.state ?? 'none',
   contextLost: () => view.contextLost,
   enemies: () => game.run.world.enemies.map((e) => ({ kind: e.kind, x: e.x, z: e.z })),
@@ -56,6 +57,7 @@ runRafLoop(game.loop, (alpha, delta) => game.render(alpha, delta));
       game.save.progress.endlessUnlocked = true;
       game.showTitle();
     },
+    restart: () => game.startRun(game.run.mode),
     clearStage: () => {
       game.run.world.hero.halfHearts = game.run.world.hero.halfHearts > 0 ? TUNING.hero.halfHearts : 0;
       for (const e of game.run.world.enemies) game.run.world.damageEnemy(e, 9999, 0, 0);
