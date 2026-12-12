@@ -4,6 +4,7 @@ import { buildArena, type Arena } from './arena';
 import { disposeObject } from './dispose';
 import { EnemyViews } from './enemyView';
 import { HeroView } from './heroView';
+import { LootViews } from './lootView';
 import { ProjectileViews } from './projectileView';
 import { Vfx } from './vfx';
 
@@ -21,6 +22,7 @@ export class GameRenderer {
   private readonly hero: HeroView;
   private readonly enemies: EnemyViews;
   private readonly projectiles: ProjectileViews;
+  private readonly loot: LootViews;
   readonly vfx: Vfx;
   private time = 0;
   private slowMix = 0;
@@ -45,6 +47,7 @@ export class GameRenderer {
     this.hero = new HeroView(this.scene);
     this.enemies = new EnemyViews(this.scene);
     this.projectiles = new ProjectileViews(this.scene);
+    this.loot = new LootViews(this.scene);
     this.vfx = new Vfx(this.scene, () => this.reducedMotion);
     this.resize();
   }
@@ -81,6 +84,7 @@ export class GameRenderer {
     this.hero.sync(world.hero, alpha, this.time);
     this.enemies.sync(world.enemies, alpha);
     this.projectiles.sync(world.projectiles, alpha, this.time);
+    this.loot.sync(world.loot, world.hazards, alpha, this.time);
     this.vfx.update(frameDelta);
     this.animateArena();
     // Chrono Slow tint (renders keep running during hit-stop).
@@ -121,6 +125,7 @@ export class GameRenderer {
   dispose(): void {
     this.enemies.dispose();
     this.projectiles.dispose();
+    this.loot.dispose();
     this.vfx.dispose();
     disposeObject(this.scene);
     this.renderer.dispose();

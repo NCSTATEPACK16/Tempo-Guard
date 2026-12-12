@@ -12,7 +12,7 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 - [x] 5. Hero sim: move, 3-hit combo, dash + i-frames, hit-stop; keyboard/touch/gamepad
 - [x] 6. Imp + projectiles, Perfect Parry, reflect, Chrono Slow — AC-PARRY-1, AC-SLOW-1/2, AC-LOOP-3
 ### M2 — Vertical slice
-- [ ] 7. Slime + Wisp Mage, Sky Temple stage 1, hearts, gems, win/lose/retry, HUD
+- [x] 7. Slime + Wisp Mage, Sky Temple stage 1, hearts, gems, win/lose/retry, HUD
 - [ ] 8. UI state machine, tutorial room, pause on hidden, Settings, safe-area HUD, rotate screen — AC-VIEW-1/2
 - [ ] 9. IndexedDB save, migrate + fixtures, CRC32 export/import, Continue — AC-SAVE-1..4, AC-CONTINUE-1
 - [ ] 10. Audio port, 0.8× during Slow, resume suspended/interrupted, WebGL context loss — AC-AUDIO-1, AC-GL-1
@@ -26,14 +26,16 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 (none)
 
 ## Next
-Slice 7 (M2 starts): Slime + Wisp Mage, Sky Temple stage 1, hearts/gems, win/lose/retry, HUD.
+Slice 8: UI state machine, no-text tutorial room, pause on hidden, Settings, safe-area HUD, rotate screen (AC-VIEW-1/2).
 
 ## Gotchas
+- **Owner request (2026-12-11):** any sword swing destroys enemy projectiles inside the swing arc with no damage (`TUNING.combo.cutsProjectiles`). Only the shield's Perfect Parry reflects a shot and triggers Slow.
+- `Run` wraps one `World` per stage. Each stage's RNG is `Rng.derive(runSeed, stage)`, so the same seed and stage always give the same spawns. `Run.snapshot()` is the checkpoint payload for saves.
+- Pots are `EnemyKind 'pot'` with `prop: true`: no AI, and they don't count toward wave clears.
 - **PRD conflict resolved:** §0.1 says Perfect Parry gives +35 gauge, but AC-PARRY-1 says "gauge unchanged". Implemented: a parry that *triggers* Slow leaves the gauge unchanged; a parry during an already-active Slow (which cannot re-trigger) grants +35.
 - The shield only blocks or parries projectiles from the front half.
 - A reflected projectile does 2× damage.
-- Debug URL params: `?seed=N` fixes the RNG seed; `?empty` disables the spike spawner.
-- M1 uses `SpikeDirector` (2 Imps + 1 Slime, infinite hearts). It is replaced by stage logic in slice 7.
+- Debug URL params: `?seed=N` fixes the RNG seed; `?play` skips the title screen.
 - Input buffer: every action press is remembered for `inputBufferTicks` (4) ticks, so presses during recovery or hit-stop are not lost.
 - `World.drainEvents()` returns sim events (swing, hit, parry...) for render/audio; drain once per frame.
 - `window.__tg` is a read-only debug hook used by Playwright (hero position, tick, draw calls).

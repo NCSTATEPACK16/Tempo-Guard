@@ -7,6 +7,7 @@ import {
   createGolemModel,
   createImpModel,
   createMageModel,
+  createPotModel,
   createSlimeModel,
 } from './models';
 
@@ -40,6 +41,12 @@ const FACTORIES: Record<EnemyKind, () => Model> = {
   beetle: createGolemModel, // placeholder until the beetle rig lands in M3
   boss: createBossModel,
   dummy: createDummyModel,
+  pot: () => {
+    const root = new THREE.Group();
+    const bodyGroup = createPotModel();
+    root.add(bodyGroup);
+    return { root, parts: { bodyGroup } };
+  },
 };
 
 /** Keeps one model per live enemy; disposes models of removed enemies. */
@@ -73,6 +80,7 @@ export class EnemyViews {
     root.position.set(lerp(e.prevX, e.x, alpha), 0, lerp(e.prevZ, e.z, alpha));
     root.rotation.y = lerpAngle(e.prevFacing, e.facing, alpha);
     const ph = e.animPhase;
+    if (e.kind === 'pot') return;
     if (e.kind === 'slime') {
       const bounce = Math.abs(Math.sin(ph));
       p.bodyGroup.position.y = bounce * 0.35;

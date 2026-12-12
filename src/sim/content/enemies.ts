@@ -7,6 +7,13 @@ export interface EnemyDef {
   radius: number;
   /** Half-hearts dealt on body contact. */
   contactDamage: number;
+  /** Pots and other props: no AI, not counted for wave clears. */
+  prop?: boolean;
+  /** Ranged attack style. */
+  attack?: 'projectile' | 'area';
+  /** Area attack radius and fuse (seconds). */
+  areaRadius?: number;
+  areaFuse?: number;
   /** Ranged attacks. */
   shotSpeed?: number;
   shotDamage?: number;
@@ -21,7 +28,8 @@ export interface EnemyDef {
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   dummy: { hp: 999, speed: 0, radius: 0.5, contactDamage: 0, gems: 0, score: 0 },
-  slime: { hp: 3, speed: 2.8, radius: 0.52, contactDamage: 1, gems: 1, score: 100 },
+  pot: { hp: 1, speed: 0, radius: 0.4, contactDamage: 0, gems: 1, score: 10, prop: true },
+  slime: { hp: 3, speed: 2.8, radius: 0.52, contactDamage: 1, gems: 2, score: 100 },
   imp: {
     hp: 4,
     speed: 3.2,
@@ -29,10 +37,11 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     contactDamage: 1,
     shotSpeed: 8,
     shotDamage: 2,
+    attack: 'projectile',
     shotCooldown: [1.6, 2.6],
     windup: 0.5,
     keepAway: 6,
-    gems: 2,
+    gems: 3,
     score: 160,
   },
   mage: {
@@ -40,12 +49,14 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     speed: 2.4,
     radius: 0.48,
     contactDamage: 1,
-    shotSpeed: 6.5,
+    attack: 'area',
     shotDamage: 2,
-    shotCooldown: [2.4, 3.2],
-    windup: 0.8,
+    areaRadius: 1.6,
+    areaFuse: 1.0,
+    shotCooldown: [2.6, 3.4],
+    windup: 0.6,
     keepAway: 7.5,
-    gems: 3,
+    gems: 4,
     score: 200,
   },
   beetle: { hp: 8, speed: 2.0, radius: 0.7, contactDamage: 2, gems: 4, score: 320 },
@@ -54,3 +65,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
 
 export const PROJECTILE_RADIUS = 0.26;
 export const PROJECTILE_LIFE = 3.2;
+export const LOOT_LIFE = 12;
+export const LOOT_MAGNET = 2.4;
+export const LOOT_PICKUP = 0.7;
+export const HEART_DROP_CHANCE = 0.12;

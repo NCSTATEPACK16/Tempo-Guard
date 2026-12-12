@@ -50,7 +50,7 @@ export interface Hero extends Body {
   boltRecharge: number;
 }
 
-export type EnemyKind = 'slime' | 'imp' | 'mage' | 'beetle' | 'boss' | 'dummy';
+export type EnemyKind = 'slime' | 'imp' | 'mage' | 'beetle' | 'boss' | 'dummy' | 'pot';
 
 export interface Enemy extends Body {
   id: number;
@@ -84,6 +84,30 @@ export interface Projectile extends Body {
   dead: boolean;
 }
 
+export type LootKind = 'gem' | 'heart';
+
+export interface Loot extends Body {
+  id: number;
+  kind: LootKind;
+  value: number;
+  /** Seconds until it despawns. */
+  life: number;
+  dead: boolean;
+}
+
+/** Telegraphed ground area attack (Wisp Mage). Detonates when `fuse` reaches 0. */
+export interface Hazard {
+  id: number;
+  x: number;
+  z: number;
+  radius: number;
+  damage: number;
+  fuse: number;
+  maxFuse: number;
+  timeScale: number;
+  dead: boolean;
+}
+
 export type SimEvent =
   | { type: 'swing'; step: number; x: number; z: number; facing: number }
   | { type: 'hit'; x: number; z: number; damage: number; enemyId: number }
@@ -95,4 +119,8 @@ export type SimEvent =
   | { type: 'slowStart' }
   | { type: 'slowEnd' }
   | { type: 'shoot'; x: number; z: number }
-  | { type: 'bolt'; x: number; z: number };
+  | { type: 'bolt'; x: number; z: number }
+  | { type: 'pickup'; x: number; z: number; kind: LootKind; value: number }
+  | { type: 'hazard'; x: number; z: number; radius: number }
+  | { type: 'potBreak'; x: number; z: number }
+  | { type: 'cut'; x: number; z: number };
