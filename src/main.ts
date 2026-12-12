@@ -1,7 +1,17 @@
 import './style.css';
+import { FixedLoop, runRafLoop } from './engine/fixedLoop';
 
-// M0 slice 1 placeholder: the boot/title flow is built in later slices.
+// M0 placeholder: proves the fixed-step loop runs in the browser. Gameplay arrives in M1.
 const ui = document.getElementById('ui');
+let ticks = 0;
+const loop = new FixedLoop(() => {
+  ticks++;
+});
+
 if (ui) {
-  ui.innerHTML = `<div class="screen" data-screen="title"><h1>Tempo Guard</h1><p>Scaffold online.</p></div>`;
+  ui.innerHTML = `<div class="screen" data-screen="title"><h1>Tempo Guard</h1><p id="tick">tick 0</p></div>`;
 }
+const tickEl = document.getElementById('tick');
+runRafLoop(loop, () => {
+  if (tickEl) tickEl.textContent = `tick ${ticks}`;
+});
