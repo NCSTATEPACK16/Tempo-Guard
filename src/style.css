@@ -1,0 +1,21 @@
+:root {
+  --safe-top: max(20px, env(safe-area-inset-top));
+  --safe-right: max(20px, env(safe-area-inset-right));
+  --safe-bottom: max(20px, env(safe-area-inset-bottom));
+  --safe-left: max(20px, env(safe-area-inset-left));
+  --ink: #f8fafc;
+  --bg: #0b1026;
+  --accent: #38bdf8;
+  --gold: #fbbf24;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--ink);
+  background: var(--bg);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#game { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; touch-action: none; }
+#ui { position: fixed; inset: 0; pointer-events: none; }
+#ui .screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); pointer-events: auto; }
+#ui h1 { margin: 0; font-size: clamp(32px, 7vw, 72px); letter-spacing: 0.04em; color: var(--gold); text-shadow: 4px 4px 0 #7c2d12; }
+#ui button { min-width: 44px; min-height: 44px; padding: 10px 22px; font: inherit; font-size: 18px; color: var(--ink); background: #1e293b; border: 3px solid var(--accent); border-radius: 6px; cursor: pointer; }
+#ui button:focus-visible { outline: 3px solid var(--gold); }
