@@ -18,7 +18,7 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 - [x] 10. Audio port, 0.8× during Slow, resume suspended/interrupted, WebGL context loss — AC-AUDIO-1, AC-GL-1
 ### M3 — MVP content
 - [x] 11. Armored Beetle, stages 2–3, Kronos Wyrm-Knight Phase 1
-- [ ] 12. Gem Shrine (6–8 cards), gem banking — AC-SHRINE-1, AC-GEM-1
+- [x] 12. Gem Shrine (6–8 cards), gem banking — AC-SHRINE-1, AC-GEM-1
 - [ ] 13. Endless Chrono Mode, Home Screen tip, storage.persist — AC-ENDLESS-1
 - [ ] 14. Perf pass: instancing, draw-call counter, dispose audit — AC-MEM-1
 
@@ -26,9 +26,11 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 (none)
 
 ## Next
-Slice 12: Gem Shrine between stages, 6–8 cards incl. Mirror Shield, seeded draft (AC-SHRINE-1). Gem banking (AC-GEM-1) already landed in slice 9.
+Slice 13: Endless Chrono Mode (AC-ENDLESS-1), unlocked by a quest win; Home Screen tip. (`storage.persist` after the first win already landed in slice 9.)
 
 ## Gotchas
+- Gem Shrine: game state `shrine` replaces the old stage-clear screen. `draftOffer(runSeed, stage, owned)` uses `Rng.derive(runSeed, 1000 + stage)`, so it never shares a stream with stage spawns. Cards bought during a visit stay in the offer (shown as Owned) so the three cards never reshuffle.
+- Card effects are read from `world.cards` (a Set) at their hook points in world.ts. Magnitudes are in `TUNING.cards`. `Run.makeWorld` re-applies `draftedCards`, so cards survive stage changes and Continue.
 - Armored Beetle (aiState 0 approach → 1 windup → 2 charge → 3 dazed). Front armor (cos > `TUNING.beetle.frontArmorCos` against the hit direction) blocks damage unless it is dazed or Chrono Slow is active. Walls/pillars daze it; a Perfect Parry on a charge stuns it and triggers Slow.
 - Kronos Phase 1 (aiState 0 stalk, 1 orb ring, 2 lunge windup, 3 lunging, 4 ground slams, 9 stagger). It staggers every `TUNING.boss.staggerEvery` damage and takes only 15% knockback. Phase 2 is post-MVP.
 - e2e debug hook: `__tg.debug.spawn(kind, x, z)`.
@@ -58,6 +60,7 @@ Slice 12: Gem Shrine between stages, 6–8 cards incl. Mirror Shield, seeded dra
 - Name check (2026-12-11, web search only): no game or trademark "Tempo Guard" found; nearest is TEMP-GUARD (USPTO 99530644, class 11, not games). "Tempoknight" exists on Nintendo Switch, which is why Tempo Knight was rejected. Owner should still run an official USPTO search before a store page.
 
 ## Manual verification (owner)
+- [ ] **Shrine economy:** a normal Stage 1 clear should afford about one card. Check that the prices (15/25/40) feel right and that each card's effect is noticeable.
 - [ ] **Boss fairness:** reach Stage 3 and fight Kronos. Every attack (ring, lunge, slams) should be readable from its wind-up pulse, and the fight should take 1–3 minutes.
 - [ ] **iOS audio:** with the Silent switch on, the game is silent by default; turning on Settings → "Sound in silent mode" makes it audible. Lock the phone or take a call mid-run, come back, and tap: sound resumes.
 - [ ] **Music during Chrono Slow:** drops in pitch and tempo, then returns to normal.

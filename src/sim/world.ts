@@ -175,7 +175,19 @@ export class World {
     return hz;
   }
 
+  /** Shrine cards owned this run (ids from content/cards.ts). */
+  readonly cards = new Set<string>();
+
+  has(card: string): boolean {
+    return this.cards.has(card);
+  }
+
+  get maxHalfHearts(): number {
+    return TUNING.hero.halfHearts + (this.has('card.heart_container') ? TUNING.cards.heartContainerHalfHearts : 0);
+  }
+
   addGauge(n: number): void {
+    if (this.has('card.chrono_battery')) n *= TUNING.cards.chronoBatteryMult;
     this.chronoGauge = clamp(this.chronoGauge + n, 0, TUNING.chrono.gaugeMax);
   }
 
@@ -233,7 +245,8 @@ export class World {
     if (h.attackRecover > 0) h.attackRecover--;
     if (h.comboWindow > 0) h.comboWindow--;
     if (h.swingTicks > 0) h.swingTicks--;
-    if (h.boltCharges < TUNING.starBolt.charges && ++h.boltRecharge >= TUNING.starBolt.rechargeTicks) {
+    const recharge = Math.round(TUNING.starBolt.rechargeTicks * (this.has('card.quick_draw') ? TUNING.cards.quickDrawMult : 1));
+    if (h.boltCharges < TUNING.starBolt.charges && ++h.boltRecharge >= recharge) {
       h.boltCharges++;
       h.boltRecharge = 0;
     }
@@ -289,7 +302,12 @@ export class World {
       const fx = Math.sin(h.facing);
       const fz = Math.cos(h.facing);
       const sp = TUNING.starBolt.speed;
-      this.spawnProjectile('hero', h.x + fx * 0.7, h.z + fz * 0.7, fx * sp, fz * sp, TUNING.starBolt.damage);
+      const angles = this.has('card.twin_star_bolt') ? [-TUNING.cards.twinSpread, TUNING.cards.twinSpread] : [0];
+      for (const da of angles) {
+        const ax = Math.sin(h.facing + da);
+        const az = Math.cos(h.facing + da);
+        this.spawnProjectile('hero', h.x + fx * 0.7, h.z + fz * 0.7, ax * sp, az * sp, TUNING.starBolt.damage);
+      }
       this.emit({ type: 'bolt', x: h.x, z: h.z });
     }
 
@@ -319,7 +337,7 @@ export class World {
     }
 
     // Movement.
-    let speed = TUNING.hero.moveSpeed;
+    let speed = TUNING.hero.moveSpeed * (this.has('card.swift_boots') ? TUNING.cards.swiftBootsMult : 1);
     if (h.swingTicks > 0) speed *= TUNING.hero.attackMoveMult;
     else if (h.shieldUp) speed *= TUNING.hero.shieldMoveMult;
     h.x += (mx * speed + h.vx) * dt;
@@ -358,7 +376,8 @@ export class World {
       const kb = c.knockback[step] ?? 4;
       const nx = d > 0.001 ? dx / d : fx;
       const nz = d > 0.001 ? dz / d : fz;
-      this.damageEnemy(e, c.damage[step] ?? 1, nx * kb, nz * kb);
+      const bonus = step === c.damage.length - 1 && this.has('card.keen_edge') ? TUNING.cards.keenEdgeBonus : 0;
+      this.damageEnemy(e, (c.damage[step] ?? 1) + bonus, nx * kb, nz * kb);
       landed = true;
     }
     if (landed) {
@@ -641,6 +660,7 @@ export class World {
           const sp = Math.hypot(p.vx, p.vz) || 1;
           this.damageEnemy(e, p.damage, (p.vx / sp) * 5, (p.vz / sp) * 5);
           p.dead = true;
+          if (!p.reflected && this.has('card.chain_lightning')) this.chain(e);
           break;
         }
       } else if (this.swordCuts(p)) {
@@ -691,7 +711,7 @@ export class World {
       if (d < LOOT_PICKUP) {
         l.dead = true;
         if (l.kind === 'gem') this.runGems += l.value;
-        else h.halfHearts = Math.min(TUNING.hero.halfHearts, h.halfHearts + l.value);
+        else h.halfHearts = Math.min(this.maxHalfHearts, h.halfHearts + l.value);
         this.emit({ type: 'pickup', x: l.x, z: l.z, kind: l.kind, value: l.value });
       } else if (d < LOOT_MAGNET) {
         const pull = (1 - d / LOOT_MAGNET) * 10 * FIXED_DT;
@@ -699,6 +719,23 @@ export class World {
         l.z += (dz / d) * pull;
       }
     }
+  }
+
+  /** Chain Lightning: arc from `from` to the nearest other live hostile in range. */
+  private chain(from: Enemy): void {
+    let best: Enemy | null = null;
+    let bestD: number = TUNING.cards.chainRange;
+    for (const e of this.enemies) {
+      if (e === from || e.dead || e.hp <= 0 || ENEMIES[e.kind].prop) continue;
+      const d = Math.hypot(e.x - from.x, e.z - from.z);
+      if (d < bestD) {
+        best = e;
+        bestD = d;
+      }
+    }
+    if (!best) return;
+    this.emit({ type: 'chain', x: from.x, z: from.z, x2: best.x, z2: best.z });
+    this.damageEnemy(best, TUNING.cards.chainDamage, 0, 0);
   }
 
   /** PRD §0.1 / AC-PARRY-1: Perfect Parry, block, or hit. */
@@ -723,8 +760,18 @@ export class World {
         this.hitStop(TUNING.hitStop.onPerfectParry);
         return;
       }
-      p.dead = true;
       this.emit({ type: 'block', x: p.x, z: p.z });
+      if (this.has('card.mirror_shield')) {
+        // Mirror Shield: a plain block also returns the shot (no damage bonus, no Slow).
+        p.vx *= -TUNING.cards.mirrorSpeedMult;
+        p.vz *= -TUNING.cards.mirrorSpeedMult;
+        p.faction = 'hero';
+        p.timeScale = 1;
+        p.reflected = true;
+        p.life = PROJECTILE_LIFE;
+      } else {
+        p.dead = true;
+      }
       this.damageHero(Math.floor(p.damage * TUNING.parry.blockDamageMult), p.x, p.z);
       return;
     }

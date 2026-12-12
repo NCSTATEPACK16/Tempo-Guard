@@ -97,3 +97,11 @@ body.chrono-slow #ui::before { content: ''; position: absolute; inset: 0; pointe
 .hud-boss-name { font-size: 13px; letter-spacing: 0.04em; color: #fecdd3; text-shadow: 0 2px 0 #000; }
 .hud-boss-track { height: 10px; border: 2px solid #000; background: #1f1029; margin-top: 3px; }
 .hud-boss-fill { height: 100%; background: linear-gradient(#fb7185, #e11d48); transition: width 0.15s; }
+.cards { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 10px 0; }
+.card { display: flex; flex-direction: column; gap: 6px; width: 150px; min-height: 140px; padding: 12px; text-align: left; border: 3px solid #475569; background: #111827; color: var(--ink); }
+.card.rare { border-color: #38bdf8; }
+.card.epic { border-color: #c084fc; }
+.card:disabled { opacity: 0.45; }
+.card-name { font-weight: 700; }
+.card-text { font-size: 13px; flex: 1; color: #cbd5e1; }
+.card-cost { color: var(--gold); }

@@ -48,10 +48,10 @@ export class Hud {
     this.right.style.visibility = override ? 'hidden' : '';
     const h = w.hero;
     const boss = w.enemies.find((e) => e.kind === 'boss');
-    const key = `${boss ? boss.hp : -1}|${h.halfHearts}|${Math.round(w.chronoGauge)}|${h.boltCharges}|${w.slowActive}|${w.runGems}|${run.totalScore}|${run.stage}|${run.waveIndex}`;
+    const key = `${w.maxHalfHearts}|${boss ? boss.hp : -1}|${h.halfHearts}|${Math.round(w.chronoGauge)}|${h.boltCharges}|${w.slowActive}|${w.runGems}|${run.totalScore}|${run.stage}|${run.waveIndex}`;
     if (key === this.last) return;
     this.last = key;
-    const max = TUNING.hero.halfHearts / 2;
+    const max = Math.ceil(w.maxHalfHearts / 2);
     let html = '';
     for (let i = 0; i < max; i++) {
       const v = h.halfHearts - i * 2;

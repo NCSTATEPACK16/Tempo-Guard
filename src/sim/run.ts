@@ -1,5 +1,7 @@
 import { ARENA_HALF_SIZE, PILLARS } from './arena';
+import { cardById, type CardDef } from './content/cards';
 import { QUEST_STAGES, type StageDef } from './content/stages';
+import { cardCost, draftOffer } from './shrine';
 import type { EnemyKind } from './entities';
 import type { InputFrame } from './input';
 import { Rng } from './rng';
@@ -34,6 +36,8 @@ export class Run {
   private waveTimer = FIRST_WAVE_DELAY;
   private clearTimer = -1;
   draftedCards: string[];
+  /** Cards bought at the current Shrine visit. */
+  private boughtHere: string[] = [];
   score = 0;
 
   constructor(
@@ -85,11 +89,36 @@ export class Run {
       w.hero.boltCharges = snap.starBoltCharges;
       w.runGems = snap.runGems;
     }
+    for (const id of this.draftedCards) w.cards.add(id);
     for (let i = 0; i < this.stageDef.pots; i++) {
       const [x, z] = this.spawnPoint(w, 3.5, 0.75);
       w.spawnEnemy('pot', x, z);
     }
     return w;
+  }
+
+  /** The Gem Shrine offer shown after clearing the current stage (AC-SHRINE-1). */
+  shrineOffer(): CardDef[] {
+    // Cards bought at this Shrine stay in the offer (shown as owned) so the 3 cards never reshuffle.
+    const ownedBefore = this.draftedCards.filter((id) => !this.boughtHere.includes(id));
+    return draftOffer(this.runSeed, this.stage, ownedBefore);
+  }
+
+  /** Buy a card from the current offer. Returns false if not offered, owned, or unaffordable. */
+  buyCard(id: string): boolean {
+    const card = cardById(id);
+    const w = this.world;
+    if (this.status !== 'stageClear' || !card || this.draftedCards.includes(id)) return false;
+    if (!this.shrineOffer().some((c) => c.id === id)) return false;
+    const cost = cardCost(card);
+    if (w.runGems < cost) return false;
+    w.runGems -= cost;
+    this.draftedCards.push(id);
+    this.boughtHere.push(id);
+    w.cards.add(id);
+    if (id === 'card.heart_container') w.hero.halfHearts = w.maxHalfHearts;
+    w.emit({ type: 'card', id });
+    return true;
   }
 
   /** Advance to the next stage (after a stage-clear screen / Shrine). */
@@ -103,6 +132,7 @@ export class Run {
     this.waveIndex = -1;
     this.waveTimer = FIRST_WAVE_DELAY;
     this.clearTimer = -1;
+    this.boughtHere = [];
     this.status = 'playing';
   }
 
