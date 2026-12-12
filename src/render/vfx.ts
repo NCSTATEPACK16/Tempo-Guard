@@ -50,6 +50,19 @@ export class Vfx {
         this.burst(e.x, 0.8, e.z, 0xef4444, 10, 4);
         this.addShake(0.3);
         break;
+      case 'potBreak':
+        this.burst(e.x, 0.4, e.z, 0xb45309, 12, 4);
+        break;
+      case 'pickup':
+        this.burst(e.x, 0.5, e.z, e.kind === 'gem' ? 0x34d399 : 0xf43f5e, 6, 2.5);
+        break;
+      case 'hazard':
+        this.arc(e.x, e.z, 0, e.radius, 0xc084fc, Math.PI * 2, 0.3, 0.4);
+        this.addShake(0.15);
+        break;
+      case 'cut':
+        this.burst(e.x, 0.85, e.z, 0x7dd3fc, 10, 4);
+        break;
       case 'block':
         this.burst(e.x, 0.85, e.z, 0x94a3b8, 6, 3);
         break;

@@ -1,5 +1,5 @@
 import { TUNING } from '../sim/tuning';
-import type { World } from '../sim/world';
+import type { Run } from '../sim/run';
 
 /** Minimal in-run HUD: hearts, Chrono gauge, Star-Bolt charges. Updates DOM only on change. */
 export class Hud {
@@ -8,6 +8,7 @@ export class Hud {
   private readonly gaugeFill: HTMLDivElement;
   private readonly bolts: HTMLDivElement;
   private readonly slowEl: HTMLDivElement;
+  private readonly right: HTMLDivElement;
   private last = '';
 
   constructor(parent: HTMLElement) {
@@ -18,6 +19,10 @@ export class Hud {
       <div class="hud-gauge" aria-label="Chrono gauge"><div class="hud-gauge-fill"></div></div>
       <div class="hud-bolts"></div>
       <div class="hud-slow" data-testid="slow">CHRONO SLOW</div>`;
+    this.right = document.createElement('div');
+    this.right.className = 'hud-right';
+    this.right.innerHTML = `<div class="hud-stage" data-testid="stage"></div><div class="hud-gems" data-testid="gems"></div><div class="hud-score"></div>`;
+    parent.appendChild(this.right);
     parent.appendChild(this.root);
     this.hearts = this.root.querySelector('.hud-hearts') as HTMLDivElement;
     this.gaugeFill = this.root.querySelector('.hud-gauge-fill') as HTMLDivElement;
@@ -25,9 +30,14 @@ export class Hud {
     this.slowEl = this.root.querySelector('.hud-slow') as HTMLDivElement;
   }
 
-  update(w: World): void {
+  setVisible(v: boolean): void {
+    this.root.style.display = this.right.style.display = v ? '' : 'none';
+  }
+
+  update(run: Run): void {
+    const w = run.world;
     const h = w.hero;
-    const key = `${h.halfHearts}|${Math.round(w.chronoGauge)}|${h.boltCharges}|${w.slowActive}`;
+    const key = `${h.halfHearts}|${Math.round(w.chronoGauge)}|${h.boltCharges}|${w.slowActive}|${w.runGems}|${run.totalScore}|${run.stage}|${run.waveIndex}`;
     if (key === this.last) return;
     this.last = key;
     const max = TUNING.hero.halfHearts / 2;
@@ -41,6 +51,10 @@ export class Hud {
     this.gaugeFill.classList.toggle('ready', w.chronoGauge >= TUNING.chrono.manualCost);
     this.bolts.innerHTML = Array.from({ length: TUNING.starBolt.charges }, (_, i) => `<span class="bolt ${i < h.boltCharges ? 'on' : ''}"></span>`).join('');
     this.slowEl.classList.toggle('on', w.slowActive);
+    const wave = Math.max(0, run.waveIndex + 1);
+    (this.right.children[0] as HTMLElement).textContent = `Stage ${run.stage}/${run.totalStages} · Wave ${wave}/${run.wavesInStage}`;
+    (this.right.children[1] as HTMLElement).textContent = `♦ ${w.runGems}`;
+    (this.right.children[2] as HTMLElement).textContent = `${run.totalScore}`;
     document.body.classList.toggle('chrono-slow', w.slowActive);
   }
 }

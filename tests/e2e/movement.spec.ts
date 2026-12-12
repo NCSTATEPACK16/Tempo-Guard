@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { tg, waitForBoot } from './helpers';
 
 test('keyboard D moves the hero right', async ({ page }) => {
-  await page.goto('/?empty');
+  await page.goto('/?play');
   await waitForBoot(page);
   const before = await tg(page, (h) => h.hero());
   await page.keyboard.down('KeyD');

@@ -36,6 +36,8 @@ export const TUNING = {
     arcCos: [0.25, 0.25, -0.2], // hit if dot(facing, toTarget) >= arcCos
     knockback: [4, 4, 9],
     finisherLunge: 0.6,
+    /** Owner request (2026-12-11): any swing destroys enemy shots inside the sword arc, no damage. */
+    cutsProjectiles: true,
   },
   hurt: { invulnTicks: 60, knockback: 9 },
   hero: { halfHearts: 12, moveSpeed: 7.4, attackMoveMult: 0.35, shieldMoveMult: 0.45, radius: 0.48, turnRate: 16, arenaMargin: 0.65 },

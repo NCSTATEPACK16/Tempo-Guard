@@ -4,7 +4,7 @@ import { tg, waitForBoot } from './helpers';
 test.describe('touch controls', () => {
   test('are visible on the mobile project, with ≥44px targets inside the viewport', async ({ page }, info) => {
     test.skip(info.project.name !== 'mobile', 'mobile only');
-    await page.goto('/?empty');
+    await page.goto('/?play');
     await waitForBoot(page);
     const controls = page.getByTestId('touch-controls');
     await expect(controls).toBeVisible();
@@ -22,7 +22,7 @@ test.describe('touch controls', () => {
 
   test('dragging the left stick moves the hero', async ({ page }, info) => {
     test.skip(info.project.name !== 'mobile', 'mobile only');
-    await page.goto('/?empty');
+    await page.goto('/?play');
     await waitForBoot(page);
     const before = await tg(page, (h) => h.hero());
     const zone = page.locator('.touch-stick-zone');
@@ -38,7 +38,7 @@ test.describe('touch controls', () => {
 
   test('are hidden on desktop', async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop', 'desktop only');
-    await page.goto('/?empty');
+    await page.goto('/?play');
     await waitForBoot(page);
     await expect(page.getByTestId('touch-controls')).toBeHidden();
   });

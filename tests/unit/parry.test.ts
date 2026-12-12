@@ -175,3 +175,47 @@ describe('manual Chrono Slow', () => {
     expect(w.chronoGauge).toBe(0);
   });
 });
+
+describe('sword cuts projectiles (owner request)', () => {
+  function swing(): InputFrame {
+    const f = emptyInputFrame();
+    f.pressed.attack = f.held.attack = true;
+    return f;
+  }
+
+  it('a swing destroys an incoming shot in front, with no damage and no Slow', () => {
+    const w = new World(3);
+    w.hero.x = 0;
+    w.hero.z = 0;
+    w.hero.facing = 0;
+    w.spawnProjectile('enemy', 0, 3, 0, -6, 2);
+    w.step(swing());
+    for (let i = 0; i < 40; i++) w.step(idle());
+    expect(w.projectiles).toHaveLength(0);
+    expect(w.hero.halfHearts).toBe(TUNING.hero.halfHearts);
+    expect(w.slowActive).toBe(false);
+    expect(w.perfectParries).toBe(0);
+  });
+
+  it('a shot from behind still hits during a swing', () => {
+    const w = new World(3);
+    w.hero.x = 0;
+    w.hero.z = 0;
+    w.hero.facing = 0;
+    w.spawnProjectile('enemy', 0, -1.2, 0, 6, 2);
+    w.step(swing());
+    for (let i = 0; i < 10; i++) w.step(idle());
+    expect(w.hero.halfHearts).toBe(TUNING.hero.halfHearts - 2);
+  });
+
+  it('a shot arriving after the swing ends still hits', () => {
+    const w = new World(3);
+    w.hero.x = 0;
+    w.hero.z = 0;
+    w.hero.facing = 0;
+    w.spawnProjectile('enemy', 0, 6, 0, -6, 2);
+    w.step(swing());
+    for (let i = 0; i < 80; i++) w.step(idle());
+    expect(w.hero.halfHearts).toBe(TUNING.hero.halfHearts - 2);
+  });
+});

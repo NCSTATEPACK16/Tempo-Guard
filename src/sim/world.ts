@@ -1,13 +1,13 @@
 import { ARENA_HALF_SIZE, PILLARS } from './arena';
-import { ENEMIES, PROJECTILE_LIFE, PROJECTILE_RADIUS } from './content/enemies';
-import type { Body, Enemy, EnemyKind, Faction, Hero, Projectile, SimEvent } from './entities';
+import { ENEMIES, HEART_DROP_CHANCE, LOOT_LIFE, LOOT_MAGNET, LOOT_PICKUP, PROJECTILE_LIFE, PROJECTILE_RADIUS } from './content/enemies';
+import type { Body, Enemy, EnemyKind, Faction, Hazard, Hero, Loot, LootKind, Projectile, SimEvent } from './entities';
 import { makeBody, snapshot } from './entities';
 import { emptyActions, type ActionName, type InputFrame } from './input';
 import { angleDelta, clamp } from './math';
 import { Rng } from './rng';
 import { FIXED_DT, TUNING } from './tuning';
 
-export type { Body, Enemy, Hero, Projectile, SimEvent } from './entities';
+export type { Body, Enemy, Hazard, Hero, Loot, Projectile, SimEvent } from './entities';
 
 const BUFFERED: readonly ActionName[] = ['attack', 'dash', 'parry', 'bolt', 'chrono'];
 
@@ -23,6 +23,10 @@ export class World {
   readonly hero: Hero;
   enemies: Enemy[] = [];
   projectiles: Projectile[] = [];
+  loot: Loot[] = [];
+  hazards: Hazard[] = [];
+  runGems = 0;
+  score = 0;
   private nextId = 1;
   private events: SimEvent[] = [];
   /** Remaining buffer ticks per action press (PRD §0.1 input buffer). */
@@ -125,6 +129,36 @@ export class World {
     const s = this.slowTicks > 0 ? TUNING.chrono.enemyTimeScale : 1;
     for (const e of this.enemies) e.timeScale = s;
     for (const p of this.projectiles) p.timeScale = p.faction === 'enemy' ? s : 1;
+    for (const z of this.hazards) z.timeScale = s;
+  }
+
+  /** Enemies that count toward clearing a wave (excludes props like pots). */
+  get hostilesAlive(): number {
+    let n = 0;
+    for (const e of this.enemies) if (!e.dead && !ENEMIES[e.kind].prop) n++;
+    return n;
+  }
+
+  spawnLoot(kind: LootKind, x: number, z: number, value: number): Loot {
+    const l: Loot = { ...makeBody(x, z, 0.3, 0), id: this.nextId++, kind, value, life: LOOT_LIFE, dead: false };
+    this.loot.push(l);
+    return l;
+  }
+
+  spawnHazard(x: number, z: number, radius: number, damage: number, fuse: number): Hazard {
+    const hz: Hazard = {
+      id: this.nextId++,
+      x,
+      z,
+      radius,
+      damage,
+      fuse,
+      maxFuse: fuse,
+      timeScale: this.slowTicks > 0 ? TUNING.chrono.enemyTimeScale : 1,
+      dead: false,
+    };
+    this.hazards.push(hz);
+    return hz;
   }
 
   addGauge(n: number): void {
@@ -144,6 +178,7 @@ export class World {
     snapshot(this.hero);
     for (const e of this.enemies) snapshot(e);
     for (const p of this.projectiles) snapshot(p);
+    for (const l of this.loot) snapshot(l);
 
     if (this.freezeTicks > 0) {
       this.freezeTicks--;
@@ -153,12 +188,16 @@ export class World {
     this.stepHero(input);
     this.stepEnemies();
     this.stepProjectiles();
+    this.stepHazards();
+    this.stepLoot();
     if (this.slowTicks > 0 && --this.slowTicks === 0) {
       this.applyTimeScales();
       this.emit({ type: 'slowEnd' });
     }
     this.enemies = this.enemies.filter((e) => !e.dead);
     this.projectiles = this.projectiles.filter((p) => !p.dead);
+    this.loot = this.loot.filter((l) => !l.dead);
+    this.hazards = this.hazards.filter((z) => !z.dead);
     for (const a of BUFFERED) if (this.buffer[a] > 0) this.buffer[a]--;
     this.tick++;
   }
@@ -321,7 +360,12 @@ export class World {
     this.emit({ type: 'hit', x: e.x, z: e.z, damage: amount, enemyId: e.id });
     if (e.hp <= 0 && !e.dead) {
       e.dead = true;
-      this.emit({ type: 'enemyDie', x: e.x, z: e.z, kind: e.kind });
+      const def = ENEMIES[e.kind];
+      this.score += def.score;
+      if (def.prop) this.emit({ type: 'potBreak', x: e.x, z: e.z });
+      else this.emit({ type: 'enemyDie', x: e.x, z: e.z, kind: e.kind });
+      if (def.gems > 0) this.spawnLoot('gem', e.x, e.z, def.gems);
+      if (this.rng.chance(HEART_DROP_CHANCE)) this.spawnLoot('heart', e.x + 0.4, e.z, 2);
     }
   }
 
@@ -346,6 +390,7 @@ export class World {
       const def = ENEMIES[e.kind];
       const dt = FIXED_DT * e.timeScale;
       if (e.hurtTicks > 0) e.hurtTicks = Math.max(0, e.hurtTicks - e.timeScale);
+      if (def.prop) continue;
       e.animPhase += dt * 6;
       const dx = h.x - e.x;
       const dz = h.z - e.z;
@@ -370,8 +415,13 @@ export class World {
           e.aiState = 1;
           e.aiTimer = def.windup ?? 0.5;
         } else if (e.aiState === 1 && e.aiTimer <= 0) {
-          const sp = def.shotSpeed ?? 7;
-          this.spawnProjectile('enemy', e.x + nx * 0.6, e.z + nz * 0.6, nx * sp, nz * sp, def.shotDamage ?? 2);
+          if (def.attack === 'area') {
+            const r = def.areaRadius ?? 1.5;
+            this.spawnHazard(h.x, h.z, r, def.shotDamage ?? 2, def.areaFuse ?? 1);
+          } else {
+            const sp = def.shotSpeed ?? 7;
+            this.spawnProjectile('enemy', e.x + nx * 0.6, e.z + nz * 0.6, nx * sp, nz * sp, def.shotDamage ?? 2);
+          }
           this.emit({ type: 'shoot', x: e.x, z: e.z });
           e.aiState = 0;
           const cd = def.shotCooldown ?? [2, 3];
@@ -390,7 +440,11 @@ export class World {
       collideArena(e, e.radius + 0.15);
 
       if (def.contactDamage > 0 && dist < h.radius + e.radius) {
-        this.damageHero(def.contactDamage, e.x, e.z);
+        // Bounce off after touching the hero so enemies never sit inside them.
+        if (this.damageHero(def.contactDamage, e.x, e.z) || h.invulnTicks > 0) {
+          e.vx -= nx * 6;
+          e.vz -= nz * 6;
+        }
       }
     }
   }
@@ -419,8 +473,60 @@ export class World {
           p.dead = true;
           break;
         }
+      } else if (this.swordCuts(p)) {
+        p.dead = true;
+        this.emit({ type: 'cut', x: p.x, z: p.z });
       } else if (Math.hypot(p.x - h.x, p.z - h.z) < h.radius + p.radius) {
         this.resolveProjectileContact(p);
+      }
+    }
+  }
+
+  /** True if an active sword swing covers this enemy projectile (destroyed, no damage). */
+  private swordCuts(p: Projectile): boolean {
+    const h = this.hero;
+    if (!TUNING.combo.cutsProjectiles || h.swingTicks <= 0) return false;
+    const range = (TUNING.combo.range[h.comboStep] ?? 2) + p.radius;
+    const dx = p.x - h.x;
+    const dz = p.z - h.z;
+    const d = Math.hypot(dx, dz);
+    if (d > range) return false;
+    if (d < 0.001) return true;
+    const arcCos = TUNING.combo.arcCos[h.comboStep] ?? 0.25;
+    return (dx * Math.sin(h.facing) + dz * Math.cos(h.facing)) / d >= arcCos;
+  }
+
+  private stepHazards(): void {
+    const h = this.hero;
+    for (const z of this.hazards) {
+      z.fuse -= FIXED_DT * z.timeScale;
+      if (z.fuse > 0) continue;
+      z.dead = true;
+      this.emit({ type: 'hazard', x: z.x, z: z.z, radius: z.radius });
+      if (Math.hypot(h.x - z.x, h.z - z.z) < z.radius + h.radius * 0.5) this.damageHero(z.damage, z.x, z.z);
+    }
+  }
+
+  private stepLoot(): void {
+    const h = this.hero;
+    for (const l of this.loot) {
+      l.life -= FIXED_DT;
+      if (l.life <= 0) {
+        l.dead = true;
+        continue;
+      }
+      const dx = h.x - l.x;
+      const dz = h.z - l.z;
+      const d = Math.hypot(dx, dz);
+      if (d < LOOT_PICKUP) {
+        l.dead = true;
+        if (l.kind === 'gem') this.runGems += l.value;
+        else h.halfHearts = Math.min(TUNING.hero.halfHearts, h.halfHearts + l.value);
+        this.emit({ type: 'pickup', x: l.x, z: l.z, kind: l.kind, value: l.value });
+      } else if (d < LOOT_MAGNET) {
+        const pull = (1 - d / LOOT_MAGNET) * 10 * FIXED_DT;
+        l.x += (dx / d) * pull;
+        l.z += (dz / d) * pull;
       }
     }
   }
