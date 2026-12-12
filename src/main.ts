@@ -17,18 +17,18 @@ const hud = new Hud(uiRoot);
 const game = new Game(input, view, hud, uiRoot, seed);
 
 window.addEventListener('resize', () => view.resize());
-if (params.has('play')) game.startRun();
-else game.showTitle();
+game.boot({ skipToPlay: params.has('play'), skipTutorial: params.has('notut') });
 runRafLoop(game.loop, (alpha, delta) => game.render(alpha, delta));
 
 // Test/debug hook used by Playwright. Read-mostly; `debug` mutators exist only for e2e setup.
 (window as unknown as { __tg: unknown }).__tg = {
-  hero: () => ({ x: game.run.world.hero.x, z: game.run.world.hero.z, halfHearts: game.run.world.hero.halfHearts }),
-  tick: () => game.run.world.tick,
+  hero: () => ({ x: game.activeWorld.hero.x, z: game.activeWorld.hero.z, halfHearts: game.activeWorld.hero.halfHearts }),
+  tick: () => game.activeWorld.tick,
   drawCalls: () => view.drawCalls,
   enemies: () => game.run.world.enemies.map((e) => ({ kind: e.kind, x: e.x, z: e.z })),
   slow: () => game.run.world.slowTicks,
   state: () => game.state,
+  tutorialStep: () => game.tutorial?.step ?? null,
   run: () => game.run.snapshot(),
   debug: {
     killHero: () => {

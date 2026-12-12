@@ -65,7 +65,15 @@ export class World {
     return e;
   }
 
+  /** Events emitted during the most recent step (does not clear the render queue). */
+  stepEvents(): readonly SimEvent[] {
+    return this.lastStepEvents;
+  }
+
+  private lastStepEvents: SimEvent[] = [];
+
   emit(e: SimEvent): void {
+    this.lastStepEvents.push(e);
     this.events.push(e);
   }
 
@@ -172,6 +180,7 @@ export class World {
   }
 
   step(input: InputFrame): void {
+    this.lastStepEvents = [];
     for (const a of BUFFERED) if (input.pressed[a]) this.buffer[a] = TUNING.parry.inputBufferTicks + 1;
     this.held = input.held;
 

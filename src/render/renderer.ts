@@ -118,6 +118,11 @@ export class GameRenderer {
     this.arena.innerRune.rotation.z = -t * 0.4;
   }
 
+  setColorblind(on: boolean): void {
+    this.projectiles.setColorblind(on);
+    this.loot.setColorblind(on);
+  }
+
   get drawCalls(): number {
     return this.renderer.info.render.calls;
   }

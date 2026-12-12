@@ -4,7 +4,7 @@ import { tg } from './helpers';
 test('title → start → game over → retry', async ({ page }) => {
   const errors: Error[] = [];
   page.on('pageerror', (e) => errors.push(e));
-  await page.goto('/?seed=3');
+  await page.goto('/?seed=3&notut');
   await expect(page.locator('[data-screen="title"]')).toBeVisible();
   await page.getByRole('button', { name: 'Start' }).click();
   await expect.poll(() => tg(page, (h) => h.state())).toBe('playing');

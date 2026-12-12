@@ -48,6 +48,7 @@ export interface SaveData {
     endlessUnlocked: boolean;
     sessionCount: number;
     homeScreenTipDismissed: boolean;
+    tutorialDone: boolean;
   };
   currentRun: RunState | null;
   settings: Settings;
@@ -71,6 +72,7 @@ export function defaultSave(now = new Date()): SaveData {
       endlessUnlocked: false,
       sessionCount: 0,
       homeScreenTipDismissed: false,
+      tutorialDone: false,
     },
     currentRun: null,
     settings: {

@@ -13,7 +13,7 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 - [x] 6. Imp + projectiles, Perfect Parry, reflect, Chrono Slow — AC-PARRY-1, AC-SLOW-1/2, AC-LOOP-3
 ### M2 — Vertical slice
 - [x] 7. Slime + Wisp Mage, Sky Temple stage 1, hearts, gems, win/lose/retry, HUD
-- [ ] 8. UI state machine, tutorial room, pause on hidden, Settings, safe-area HUD, rotate screen — AC-VIEW-1/2
+- [x] 8. UI state machine, tutorial room, pause on hidden, Settings, safe-area HUD, rotate screen — AC-VIEW-1/2
 - [ ] 9. IndexedDB save, migrate + fixtures, CRC32 export/import, Continue — AC-SAVE-1..4, AC-CONTINUE-1
 - [ ] 10. Audio port, 0.8× during Slow, resume suspended/interrupted, WebGL context loss — AC-AUDIO-1, AC-GL-1
 ### M3 — MVP content
@@ -26,7 +26,7 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 (none)
 
 ## Next
-Slice 8: UI state machine, no-text tutorial room, pause on hidden, Settings, safe-area HUD, rotate screen (AC-VIEW-1/2).
+Slice 9: IndexedDB save, migrate + fixtures, CRC32 export/import, Continue (AC-SAVE-1..4, AC-CONTINUE-1). Settings and tutorialDone are only in memory until then.
 
 ## Gotchas
 - **Owner request (2026-12-11):** any sword swing destroys enemy projectiles inside the swing arc with no damage (`TUNING.combo.cutsProjectiles`). Only the shield's Perfect Parry reflects a shot and triggers Slow.
