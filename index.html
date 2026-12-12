@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>CHRONO KNIGHT — 16-Bit 3D Action Arena</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@500;700&display=swap');
+
+    :root {
+      --pixel-font: 'Press Start 2P', monospace;
+      --ui-font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --gold: #ffd447;
+      --crimson: #ff3b5c;
+      --mana: #38bdf8;
+      --emerald: #34d399;
+      --panel-bg: rgba(12, 14, 28, 0.78);
+      --panel-border: rgba(255, 212, 71, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070812;
+      font-family: var(--ui-font);
+      color: #f8fafc;
+      touch-action: none;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Optional subtle CRT Scanlines */
+    #crt-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(0, 0, 0, 0.16) 3px,
+        rgba(0, 0, 0, 0.16) 4px
+      );
+      box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+    #crt-overlay.active {
+      opacity: 1;
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .hud-card {
+      background: var(--panel-bg);
+      border: 2px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    .hearts-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .heart {
+      width: 22px;
+      height: 20px;
+      display: inline-block;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .heart.empty {
+      opacity: 0.25;
+      filter: grayscale(1);
+    }
+
+    .bar-wrap {
+      width: 170px;
+      height: 11px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      transition: width 0.12s ease-out;
+    }
+    #mana-fill {
+      background: linear-gradient(90deg, #0284c7, #38bdf8, #bae6fd);
+    }
+    #charge-wrap {
+      margin-top: 6px;
+      height: 6px;
+      opacity: 0;
+      transition: opacity 0.1s;
+    }
+    #charge-wrap.visible {
+      opacity: 1;
+    }
+    #charge-fill {
+      background: linear-gradient(90deg, #f59e0b, #fef08a);
+      width: 0%;
+    }
+
+    .hud-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stage-badge {
+      font-family: var(--pixel-font);
+      font-size: 11px;
+      letter-spacing: 1px;
+      color: var(--gold);
+      text-shadow: 0 2px 0 #000;
+      background: var(--panel-bg);
+      border: 2px solid var(--panel-border);
+      padding: 8px 14px;
+      border-radius: 999px;
+    }
+
+    #boss-bar-container {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      width: min(420px, 70vw);
+      background: rgba(20, 8, 16, 0.85);
+      border: 2px solid rgba(255, 59, 92, 0.65);
+      border-radius: 10px;
+      padding: 8px 14px;
+    }
+    #boss-bar-container.visible {
+      display: flex;
+    }
+    .boss-name {
+      font-family: var(--pixel-font);
+      font-size: 10px;
+      color: #ff6b8b;
+      text-shadow: 0 2px 0 #000;
+    }
+    .boss-bar-bg {
+      width: 100%;
+      height: 12px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 107, 139, 0.4);
+    }
+    #boss-hp-fill {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #be123c, #fb7185);
+      transition: width 0.1s linear;
+    }
+
+    .hud-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .stats-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-family: var(--pixel-font);
+      font-size: 11px;
+    }
+    .gem-stat { color: var(--emerald); }
+    .score-stat { color: var(--gold); }
+
+    .controls-row {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      font-family: var(--pixel-font);
+      font-size: 9px;
+      color: #e2e8f0;
+      background: var(--panel-bg);
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      border-radius: 8px;
+      padding: 7px 10px;
+      cursor: pointer;
+      transition: transform 0.1s, border-color 0.15s, background 0.15s;
+    }
+    .icon-btn:hover {
+      border-color: var(--gold);
+      background: rgba(30, 34, 62, 0.9);
+    }
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+    .icon-btn.active {
+      border-color: var(--emerald);
+      color: var(--emerald);
+    }
+
+    #gamepad-badge {
+      font-size: 10px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #gamepad-badge.connected {
+      border-color: var(--emerald);
+      color: var(--emerald);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    /* Floating Damage Numbers */
+    #floating-text-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9;
+      overflow: hidden;
+    }
+    .float-dmg {
+      position: absolute;
+      font-family: var(--pixel-font);
+      font-size: 12px;
+      font-weight: bold;
+      text-shadow: 0 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000;
+      transform: translate(-50%, -50%);
+      animation: floatUp 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+      white-space: nowrap;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+      100% { opacity: 0; transform: translate(-50%, -120%) scale(0.85); }
+    }
+
+    /* Banner announcement */
+    #wave-banner {
+      position: fixed;
+      top: 26%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.9);
+      font-family: var(--pixel-font);
+      font-size: clamp(16px, 3vw, 26px);
+      color: var(--gold);
+      text-shadow: 0 4px 0 #000, 0 0 24px rgba(255, 212, 71, 0.65);
+      pointer-events: none;
+      z-index: 15;
+      opacity: 0;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      text-align: center;
+    }
+    #wave-banner.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    /* Overlays (Title, Pause, Victory, Game Over) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(6, 8, 18, 0.78);
+      backdrop-filter: blur(10px);
+      padding: 20px;
+    }
+    .overlay.hidden {
+      display: none;
+    }
+
+    .modal {
+      width: min(560px, 94vw);
+      background: linear-gradient(160deg, rgba(20, 24, 48, 0.96), rgba(10, 12, 26, 0.98));
+      border: 3px solid var(--gold);
+      border-radius: 16px;
+      padding: 28px 26px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), 0 0 40px rgba(255, 212, 71, 0.15);
+    }
+
+    .title-logo {
+      font-family: var(--pixel-font);
+      font-size: clamp(20px, 4vw, 30px);
+      line-height: 1.35;
+      color: var(--gold);
+      text-shadow: 0 4px 0 #7c2d12, 0 0 28px rgba(255, 212, 71, 0.45);
+      margin: 0 0 8px;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin: 0 0 22px;
+      letter-spacing: 0.4px;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      text-align: left;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 22px;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .controls-grid h4 {
+      margin: 0 0 6px;
+      font-family: var(--pixel-font);
+      font-size: 9px;
+      color: var(--mana);
+    }
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      font-family: monospace;
+      font-size: 11px;
+      color: #fff;
+    }
+
+    .btn-primary {
+      font-family: var(--pixel-font);
+      font-size: 13px;
+      color: #0b0d19;
+      background: linear-gradient(180deg, #fde047, #f59e0b);
+      border: none;
+      border-radius: 10px;
+      padding: 15px 28px;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #b45309, 0 10px 25px rgba(245, 158, 11, 0.35);
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+    .btn-primary:hover {
+      filter: brightness(1.06);
+    }
+    .btn-primary:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #b45309;
+    }
+
+    /* Virtual Touch Controls for iPad / Tablet */
+    #touch-controls {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: none;
+    }
+    #touch-controls.visible {
+      display: block;
+    }
+
+    #joystick-zone {
+      position: absolute;
+      left: max(22px, env(safe-area-inset-left));
+      bottom: max(26px, env(safe-area-inset-bottom));
+      width: 140px;
+      height: 140px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      pointer-events: auto;
+      touch-action: none;
+    }
+    #joystick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 56px;
+      height: 56px;
+      margin-left: -28px;
+      margin-top: -28px;
+      border-radius: 50%;
+      background: rgba(255, 212, 71, 0.65);
+      border: 2px solid #fff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+    }
+
+    .touch-buttons {
+      position: absolute;
+      right: max(22px, env(safe-area-inset-right));
+      bottom: max(24px, env(safe-area-inset-bottom));
+      width: 185px;
+      height: 165px;
+      pointer-events: none;
+    }
+    .t-btn {
+      position: absolute;
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: 2.5px solid rgba(255, 255, 255, 0.55);
+      font-family: var(--pixel-font);
+      font-size: 11px;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      pointer-events: auto;
+      touch-action: none;
+      backdrop-filter: blur(4px);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+    }
+    .t-btn span {
+      font-family: var(--ui-font);
+      font-size: 9px;
+      opacity: 0.85;
+    }
+    .t-btn:active, .t-btn.pressed {
+      transform: scale(0.92);
+      filter: brightness(1.25);
+    }
+    #btn-attack { right: 58px; bottom: 0; background: rgba(239, 68, 68, 0.68); }
+    #btn-dash   { right: 0; bottom: 52px; background: rgba(52, 211, 153, 0.68); }
+    #btn-magic  { right: 116px; bottom: 52px; background: rgba(56, 189, 248, 0.68); }
+    #btn-nova   { right: 58px; bottom: 102px; background: rgba(250, 204, 21, 0.68); color: #111; }
+
+    @media (max-width: 640px) {
+      .controls-grid { grid-template-columns: 1fr; }
+      .bar-wrap { width: 120px; }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="crt-overlay"></div>
+  <div id="floating-text-layer"></div>
+  <div id="wave-banner">STAGE 1</div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-card">
+        <div class="hearts-row" id="hearts-row"></div>
+        <div class="bar-wrap" title="Mana">
+          <div class="bar-fill" id="mana-fill"></div>
+        </div>
+        <div class="bar-wrap" id="charge-wrap" title="Spin Charge">
+          <div class="bar-fill" id="charge-fill"></div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="stage-badge" id="stage-badge">STAGE 1 / 5</div>
+        <div id="boss-bar-container">
+          <div class="boss-name" id="boss-name">KRONOS WYRM-KNIGHT</div>
+          <div class="boss-bar-bg">
+            <div id="boss-hp-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="hud-card stats-row">
+          <span class="gem-stat">♦ <span id="gems-val">0</span></span>
+          <span class="score-stat">★ <span id="score-val">0</span></span>
+        </div>
+        <div class="controls-row">
+          <div id="gamepad-badge"><span class="dot"></span><span id="gamepad-label">No Controller</span></div>
+          <button class="icon-btn" id="btn-touch-toggle" title="Toggle Touch Controls">TOUCH</button>
+          <button class="icon-btn" id="btn-crt" title="Toggle Retro CRT Scanlines">CRT</button>
+          <button class="icon-btn" id="btn-mute" title="Toggle Sound">SFX ON</button>
+          <button class="icon-btn" id="btn-pause" title="Pause">II</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Virtual Touch Controls -->
+  <div id="touch-controls">
+    <div id="joystick-zone"><div id="joystick-knob"></div></div>
+    <div class="touch-buttons">
+      <button class="t-btn" id="btn-attack">A<span>SLASH</span></button>
+      <button class="t-btn" id="btn-dash">B<span>DASH</span></button>
+      <button class="t-btn" id="btn-magic">X<span>BOLT</span></button>
+      <button class="t-btn" id="btn-nova">Y<span>NOVA</span></button>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div class="overlay" id="title-overlay">
+    <div class="modal">
+      <h1 class="title-logo">CHRONO KNIGHT</h1>
+      <p class="subtitle">16-Bit SNES Spirit • Procedural 3D • Laptop &amp; iPad Controller Ready</p>
+
+      <div class="controls-grid">
+        <div>
+          <h4>GAMEPAD (iPad / Laptop)</h4>
+          Move: <b>Left Stick / D-Pad</b><br />
+          Slash / Spin: <b>A / Cross</b> (Hold = Spin!)<br />
+          Dash Roll: <b>B / Circle</b><br />
+          Star-Bolt: <b>X / Square</b><br />
+          Chrono Nova: <b>Y / Triangle</b>
+        </div>
+        <div>
+          <h4>KEYBOARD / TOUCH</h4>
+          Move: <span class="kbd">WASD</span> / <span class="kbd">Arrows</span><br />
+          Slash / Spin: <span class="kbd">Space</span> / <span class="kbd">J</span> / Click<br />
+          Dash Roll: <span class="kbd">Shift</span> / <span class="kbd">K</span><br />
+          Star-Bolt: <span class="kbd">E</span> / <span class="kbd">L</span><br />
+          Chrono Nova: <span class="kbd">Q</span> / <span class="kbd">R</span>
+        </div>
+      </div>
+
+      <button class="btn-primary" id="btn-start">PRESS START</button>
+    </div>
+  </div>
+
+  <!-- Pause / End Overlay -->
+  <div class="overlay hidden" id="end-overlay">
+    <div class="modal">
+      <h1 class="title-logo" id="end-title">PAUSED</h1>
+      <p class="subtitle" id="end-subtitle">Take a breather, Knight.</p>
+      <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+        <button class="btn-primary" id="btn-resume">RESUME</button>
+        <button class="btn-primary" id="btn-restart" style="background:linear-gradient(180deg,#38bdf8,#0284c7); color:#fff; box-shadow:0 5px 0 #0369a1;">NEW QUEST</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
