@@ -1,5 +1,6 @@
 import './style.css';
 import { runRafLoop } from './engine/fixedLoop';
+import { ChiptuneAudio } from './audio/chiptune';
 import { Game } from './game';
 import { InputManager } from './input/manager';
 import { GameRenderer } from './render/renderer';
@@ -20,7 +21,8 @@ const save = await store.load().catch((err: unknown) => {
 const input = new InputManager(canvas, uiRoot);
 const view = new GameRenderer(canvas);
 const hud = new Hud(uiRoot);
-const game = new Game(input, view, hud, uiRoot, seed, save ?? undefined, store);
+const audio = typeof AudioContext !== 'undefined' ? new ChiptuneAudio() : undefined;
+const game = new Game(input, view, hud, uiRoot, seed, save ?? undefined, store, audio);
 
 window.addEventListener('resize', () => view.resize());
 game.boot({ skipToPlay: params.has('play'), skipTutorial: params.has('notut') });
@@ -31,6 +33,8 @@ runRafLoop(game.loop, (alpha, delta) => game.render(alpha, delta));
   hero: () => ({ x: game.activeWorld.hero.x, z: game.activeWorld.hero.z, halfHearts: game.activeWorld.hero.halfHearts }),
   tick: () => game.activeWorld.tick,
   drawCalls: () => view.drawCalls,
+  audioState: () => audio?.ctx?.state ?? 'none',
+  contextLost: () => view.contextLost,
   enemies: () => game.run.world.enemies.map((e) => ({ kind: e.kind, x: e.x, z: e.z })),
   slow: () => game.run.world.slowTicks,
   state: () => game.state,

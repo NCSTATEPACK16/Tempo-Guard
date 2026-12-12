@@ -11,6 +11,8 @@ export interface TgHook {
   debug: { killHero(): void; clearStage(): void; step(n: number): void; setGems(n: number): void };
   tick(): number;
   drawCalls(): number;
+  audioState(): string;
+  contextLost(): boolean;
 }
 
 export async function tg<T>(page: Page, fn: (h: TgHook) => T): Promise<T> {

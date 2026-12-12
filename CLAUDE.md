@@ -1,7 +1,7 @@
 # Tempo Guard — agent rules (mirrored to AGENTS.md; keep identical)
 
 Spec: `docs/CHRONO_KNIGHT_PRD_v3.md` (PRD v3). Title is **Tempo Guard** (formerly "Chrono Knight"); hero is **Aegis**.
-Status and next step: `PROGRESS.md`. Old prototype for reference only: `prototype/` (deleted after M2).
+Status and next step: `PROGRESS.md`. Original prototype: git tag `prototype-v0`.
 
 ## Commands
 - `npm run dev` · `npm run build` · `npm run preview`

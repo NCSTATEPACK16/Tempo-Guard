@@ -15,7 +15,7 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 - [x] 7. Slime + Wisp Mage, Sky Temple stage 1, hearts, gems, win/lose/retry, HUD
 - [x] 8. UI state machine, tutorial room, pause on hidden, Settings, safe-area HUD, rotate screen — AC-VIEW-1/2
 - [x] 9. IndexedDB save, migrate + fixtures, CRC32 export/import, Continue — AC-SAVE-1..4, AC-CONTINUE-1
-- [ ] 10. Audio port, 0.8× during Slow, resume suspended/interrupted, WebGL context loss — AC-AUDIO-1, AC-GL-1
+- [x] 10. Audio port, 0.8× during Slow, resume suspended/interrupted, WebGL context loss — AC-AUDIO-1, AC-GL-1
 ### M3 — MVP content
 - [ ] 11. Armored Beetle, stages 2–3, Kronos Wyrm-Knight Phase 1
 - [ ] 12. Gem Shrine (6–8 cards), gem banking — AC-SHRINE-1, AC-GEM-1
@@ -26,9 +26,12 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 (none)
 
 ## Next
-Slice 10: audio port, 0.8× music during Slow, resume suspended/interrupted, WebGL context loss (AC-AUDIO-1, AC-GL-1).
+Slice 11 (M3 starts): Armored Beetle, stages 2–3, Kronos Wyrm-Knight Phase 1.
 
 ## Gotchas
+- Audio: `ChiptuneAudio` creates the AudioContext on the first pointerdown/keydown and retries `resume()` on every gesture and on `pageshow` (handles `suspended` and iOS `interrupted`). Music uses a lookahead scheduler; Chrono Slow sets music rate to 0.8×.
+- WebGL context loss: the renderer calls `preventDefault()`, the game pauses behind a "Restoring graphics…" screen, and returns to the pause menu when the context is restored.
+- `prototype/` was removed at the end of M2 (everything was ported); it is still available at tag `prototype-v0`.
 - Saves: IndexedDB db `tempo-guard`, store `saves`, key `main`. Written at stage checkpoints (run start, next stage), on run end, on settings change and on `visibilitychange → hidden`. Continue restores the stage-start snapshot (mid-stage state is not saved, per PRD).
 - Export code format: `TG1.<base64 JSON>.<crc32 hex>`. `decodeSave` checks format → base64 → CRC → JSON → version → schema.
 - `progress.tutorialDone` was added to schema v1 before any release; `migrate` fills missing keys from defaults.
@@ -52,6 +55,8 @@ Slice 10: audio port, 0.8× music during Slow, resume suspended/interrupted, Web
 - Name check (2026-12-11, web search only): no game or trademark "Tempo Guard" found; nearest is TEMP-GUARD (USPTO 99530644, class 11, not games). "Tempoknight" exists on Nintendo Switch, which is why Tempo Knight was rejected. Owner should still run an official USPTO search before a store page.
 
 ## Manual verification (owner)
+- [ ] **iOS audio:** with the Silent switch on, the game is silent by default; turning on Settings → "Sound in silent mode" makes it audible. Lock the phone or take a call mid-run, come back, and tap: sound resumes.
+- [ ] **Music during Chrono Slow:** drops in pitch and tempo, then returns to normal.
 - [ ] **Gamepad:** pair a controller, check stick/D-pad move, A slash, B dash, LB shield, X bolt, Y chrono, Start pause.
 - [ ] **Touch feel (M1 exit):** on the weakest iPad, after 5 min of practice land ≥ 7/10 Perfect Parries on Imp shots (available after slice 6).
 - [x] **Netlify:** site `tempo-gaurd` is connected; every PR gets a deploy preview. (Note: the site slug is spelled "gaurd".)
