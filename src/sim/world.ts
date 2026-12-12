@@ -97,8 +97,14 @@ export class World {
       aiState: 0,
       hurtTicks: 0,
       animPhase: this.rng.range(0, Math.PI * 2),
+      dirX: 0,
+      dirZ: 1,
+      staggerAccum: 0,
+      pattern: 0,
       dead: false,
     };
+    if (def.attack === 'charge') e.aiTimer = this.rng.range(1, 2);
+    if (def.attack === 'boss') e.aiTimer = 1.5;
     this.enemies.push(e);
     return e;
   }
@@ -362,7 +368,29 @@ export class World {
   }
 
   damageEnemy(e: Enemy, amount: number, kx: number, kz: number): void {
+    // Armored Beetle: the shell blocks hits from the front unless stunned or time is slowed.
+    if (e.kind === 'beetle' && e.aiState !== 3 && this.slowTicks === 0) {
+      const k = Math.hypot(kx, kz);
+      if (k > 0.001 && (-kx * Math.sin(e.facing) - kz * Math.cos(e.facing)) / k > TUNING.beetle.frontArmorCos) {
+        this.emit({ type: 'armor', x: e.x, z: e.z });
+        e.vx += kx * 0.3;
+        e.vz += kz * 0.3;
+        return;
+      }
+    }
     e.hp -= amount;
+    if (e.kind === 'boss' && e.aiState !== 9) {
+      e.staggerAccum += amount;
+      if (e.staggerAccum >= TUNING.boss.staggerEvery) {
+        e.staggerAccum = 0;
+        e.aiState = 9;
+        e.aiTimer = TUNING.boss.staggerTime;
+        this.hitStop(TUNING.hitStop.onBossStagger);
+        this.emit({ type: 'bossStagger', x: e.x, z: e.z });
+      }
+      kx *= 0.15;
+      kz *= 0.15;
+    }
     e.vx += kx;
     e.vz += kz;
     e.hurtTicks = 10;
@@ -406,11 +434,15 @@ export class World {
       const dist = Math.hypot(dx, dz) || 0.001;
       const nx = dx / dist;
       const nz = dz / dist;
-      if (e.kind !== 'dummy') e.facing = Math.atan2(nx, nz);
-
       let moveX: number;
       let moveZ: number;
-      if (def.keepAway !== undefined) {
+      let speed = def.speed;
+      if (def.attack === 'charge') {
+        [moveX, moveZ, speed] = this.aiBeetle(e, dt, nx, nz);
+      } else if (def.attack === 'boss') {
+        [moveX, moveZ, speed] = this.aiBoss(e, dt, nx, nz);
+      } else if (def.keepAway !== undefined) {
+        e.facing = Math.atan2(nx, nz);
         // Ranged: hold distance and strafe; telegraph, then fire.
         const dir = dist > def.keepAway + 1 ? 1 : dist < def.keepAway - 1.5 ? -0.8 : 0;
         const strafe = Math.sin(e.animPhase * 0.35) * 0.5;
@@ -437,17 +469,27 @@ export class World {
           e.aiTimer = this.rng.range(cd[0], cd[1]);
         }
       } else {
+        if (e.kind !== 'dummy') e.facing = Math.atan2(nx, nz);
         moveX = nx;
         moveZ = nz;
       }
-      if (e.hurtTicks > 0) moveX = moveZ = 0; // brief stagger
-      e.x += (moveX * def.speed + e.vx) * dt;
-      e.z += (moveZ * def.speed + e.vz) * dt;
+      if (e.hurtTicks > 0 && def.attack !== 'boss' && e.aiState !== 2) moveX = moveZ = 0; // brief stagger
+      e.x += (moveX * speed + e.vx) * dt;
+      e.z += (moveZ * speed + e.vz) * dt;
       const decay = Math.pow(0.002, dt);
       e.vx *= decay;
       e.vz *= decay;
+      const bx = e.x;
+      const bz = e.z;
       collideArena(e, e.radius + 0.15);
+      if (e.kind === 'beetle' && e.aiState === 2 && (Math.abs(bx - e.x) > 1e-6 || Math.abs(bz - e.z) > 1e-6)) {
+        // Crashed into a wall or pillar: dazed and vulnerable.
+        e.aiState = 3;
+        e.aiTimer = TUNING.beetle.stun;
+        this.emit({ type: 'armor', x: e.x, z: e.z });
+      }
 
+      if (e.kind === 'beetle' && e.aiState === 2 && dist < h.radius + e.radius && this.tryParryCharge(e)) continue;
       if (def.contactDamage > 0 && dist < h.radius + e.radius) {
         // Bounce off after touching the hero so enemies never sit inside them.
         if (this.damageHero(def.contactDamage, e.x, e.z) || h.invulnTicks > 0) {
@@ -456,6 +498,125 @@ export class World {
         }
       }
     }
+  }
+
+  /** Armored Beetle: approach, plant and telegraph, charge in a straight line, daze on impact. */
+  private aiBeetle(e: Enemy, dt: number, nx: number, nz: number): [number, number, number] {
+    const b = TUNING.beetle;
+    e.aiTimer -= dt;
+    switch (e.aiState) {
+      case 0: // approach
+        e.facing = Math.atan2(nx, nz);
+        if (e.aiTimer <= 0) {
+          e.aiState = 1;
+          e.aiTimer = b.windup;
+        }
+        return [nx, nz, ENEMIES.beetle.speed];
+      case 1: // windup: lock direction
+        e.facing = Math.atan2(nx, nz);
+        e.dirX = nx;
+        e.dirZ = nz;
+        if (e.aiTimer <= 0) {
+          e.aiState = 2;
+          e.aiTimer = b.chargeTime;
+          this.emit({ type: 'charge', x: e.x, z: e.z });
+        }
+        return [0, 0, 0];
+      case 2: // charging
+        if (e.aiTimer <= 0) {
+          e.aiState = 0;
+          e.aiTimer = this.rng.range(b.cooldown[0], b.cooldown[1]);
+        }
+        return [e.dirX, e.dirZ, b.chargeSpeed];
+      default: // 3: dazed
+        if (e.aiTimer <= 0) {
+          e.aiState = 0;
+          e.aiTimer = this.rng.range(b.cooldown[0], b.cooldown[1]);
+        }
+        return [0, 0, 0];
+    }
+  }
+
+  /** Perfect Parry against a charging Beetle stuns it and triggers Chrono Slow. */
+  private tryParryCharge(e: Enemy): boolean {
+    const h = this.hero;
+    const front = Math.sin(h.facing) * (e.x - h.x) + Math.cos(h.facing) * (e.z - h.z) > 0;
+    const since = this.tick - h.shieldRaisedAt;
+    if (!h.shieldUp || !front || since < 0 || since >= TUNING.parry.windowTicks) return false;
+    e.aiState = 3;
+    e.aiTimer = TUNING.beetle.parryStun;
+    e.vx = -e.dirX * 6;
+    e.vz = -e.dirZ * 6;
+    this.perfectParries++;
+    this.emit({ type: 'parry', x: (e.x + h.x) / 2, z: (e.z + h.z) / 2 });
+    if (!this.startSlow()) this.addGauge(TUNING.chrono.gainPerfectParry);
+    this.hitStop(TUNING.hitStop.onPerfectParry);
+    return true;
+  }
+
+  /**
+   * Kronos Wyrm-Knight, Phase 1: cycles orb ring → lunge → ground slams, telegraphing each.
+   * aiState: 0 stalk, 1 ring windup, 2 lunge windup, 3 lunging, 4 slam windup, 9 staggered.
+   */
+  private aiBoss(e: Enemy, dt: number, nx: number, nz: number): [number, number, number] {
+    const b = TUNING.boss;
+    const h = this.hero;
+    e.aiTimer -= dt;
+    if (e.aiState !== 3) e.facing = Math.atan2(nx, nz);
+    switch (e.aiState) {
+      case 0:
+        if (e.aiTimer <= 0) {
+          const next = e.pattern % 3;
+          e.pattern++;
+          e.aiState = next === 0 ? 1 : next === 1 ? 2 : 4;
+          e.aiTimer = next === 0 ? b.ringWindup : next === 1 ? b.lungeWindup : b.slamWindup;
+        }
+        return [nx, nz, ENEMIES.boss.speed];
+      case 1:
+        if (e.aiTimer <= 0) {
+          const offset = this.rng.range(0, Math.PI * 2);
+          for (let i = 0; i < b.ringCount; i++) {
+            const a = offset + (i / b.ringCount) * Math.PI * 2;
+            this.spawnProjectile('enemy', e.x + Math.sin(a), e.z + Math.cos(a), Math.sin(a) * b.ringSpeed, Math.cos(a) * b.ringSpeed, ENEMIES.boss.shotDamage ?? 2);
+          }
+          this.emit({ type: 'shoot', x: e.x, z: e.z });
+          this.bossRest(e);
+        }
+        return [0, 0, 0];
+      case 2:
+        e.dirX = nx;
+        e.dirZ = nz;
+        if (e.aiTimer <= 0) {
+          e.vx += nx * b.lungeImpulse;
+          e.vz += nz * b.lungeImpulse;
+          e.aiState = 3;
+          e.aiTimer = 0.5;
+          this.emit({ type: 'charge', x: e.x, z: e.z });
+        }
+        return [0, 0, 0];
+      case 3:
+        if (e.aiTimer <= 0) this.bossRest(e);
+        return [0, 0, 0];
+      case 4:
+        if (e.aiTimer <= 0) {
+          for (let i = 0; i < b.slamCount; i++) {
+            const a = (i / b.slamCount) * Math.PI * 2 + this.rng.range(0, 1);
+            const r = i === 0 ? 0 : 2.2;
+            this.spawnHazard(h.x + Math.sin(a) * r, h.z + Math.cos(a) * r, b.slamRadius, ENEMIES.boss.shotDamage ?? 2, b.slamFuse);
+          }
+          this.emit({ type: 'shoot', x: e.x, z: e.z });
+          this.bossRest(e);
+        }
+        return [0, 0, 0];
+      default: // 9: staggered, open to punishment
+        if (e.aiTimer <= 0) this.bossRest(e);
+        return [0, 0, 0];
+    }
+  }
+
+  private bossRest(e: Enemy): void {
+    e.aiState = 0;
+    e.aiTimer = this.rng.range(TUNING.boss.idle[0], TUNING.boss.idle[1]);
   }
 
   private stepProjectiles(): void {

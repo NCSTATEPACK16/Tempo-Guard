@@ -3,8 +3,8 @@ import type { Enemy, EnemyKind } from '../sim/entities';
 import { lerp, lerpAngle } from '../sim/math';
 import { disposeObject } from './dispose';
 import {
+  createBeetleModel,
   createBossModel,
-  createGolemModel,
   createImpModel,
   createMageModel,
   createPotModel,
@@ -38,7 +38,7 @@ const FACTORIES: Record<EnemyKind, () => Model> = {
   slime: () => createSlimeModel('green'),
   imp: createImpModel,
   mage: createMageModel,
-  beetle: createGolemModel, // placeholder until the beetle rig lands in M3
+  beetle: createBeetleModel,
   boss: createBossModel,
   dummy: createDummyModel,
   pot: () => {
@@ -92,11 +92,15 @@ export class EnemyViews {
       if (p.orb) p.orb.rotation.y = ph;
       if (p.core) p.core.rotation.y = ph * 0.5;
     }
-    // Telegraph: ranged wind-up raises the arm and pulses.
-    const windup = e.aiState === 1;
+    // Telegraphs: every wind-up pulses; ranged wind-ups also raise the arm.
+    const windup = e.kind === 'boss' ? e.aiState === 1 || e.aiState === 2 || e.aiState === 4 : e.aiState === 1;
     if (p.rightArm) p.rightArm.rotation.x = windup ? -2.2 : 0;
     const pulse = windup ? 1.08 + Math.sin(ph * 6) * 0.06 : 1;
     root.scale.setScalar(e.hurtTicks > 0 ? 1.14 : pulse);
+    // Dazed beetle / staggered boss: tip over and wobble (the punish window).
+    const opened = (e.kind === 'beetle' && e.aiState === 3) || (e.kind === 'boss' && e.aiState === 9);
+    p.bodyGroup.rotation.z = opened ? Math.sin(ph * 4) * 0.25 : 0;
+    p.bodyGroup.rotation.x = e.kind === 'beetle' && e.aiState === 2 ? 0.15 : opened && e.kind === 'boss' ? 0.3 : 0;
   }
 
   dispose(): void {

@@ -8,7 +8,7 @@ export interface TgHook {
   tutorialStep(): string | null;
   run(): { stage: number; runGems: number; heroHalfHearts: number };
   save(): { currentRun: { stage: number; heroHalfHearts: number; runGems: number; chronoGauge: number } | null; progress: { lifetimeGems: number } };
-  debug: { killHero(): void; clearStage(): void; step(n: number): void; setGems(n: number): void };
+  debug: { killHero(): void; clearStage(): void; step(n: number): void; spawn(kind: string, x: number, z: number): void; setGems(n: number): void };
   tick(): number;
   drawCalls(): number;
   audioState(): string;

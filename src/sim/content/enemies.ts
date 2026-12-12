@@ -10,7 +10,7 @@ export interface EnemyDef {
   /** Pots and other props: no AI, not counted for wave clears. */
   prop?: boolean;
   /** Ranged attack style. */
-  attack?: 'projectile' | 'area';
+  attack?: 'projectile' | 'area' | 'charge' | 'boss';
   /** Area attack radius and fuse (seconds). */
   areaRadius?: number;
   areaFuse?: number;
@@ -59,8 +59,8 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     gems: 4,
     score: 200,
   },
-  beetle: { hp: 8, speed: 2.0, radius: 0.7, contactDamage: 2, gems: 4, score: 320 },
-  boss: { hp: 60, speed: 3.1, radius: 1.15, contactDamage: 2, gems: 30, score: 2000 },
+  beetle: { hp: 7, speed: 2.0, radius: 0.7, contactDamage: 2, attack: 'charge', gems: 5, score: 320 },
+  boss: { hp: 60, speed: 2.6, radius: 1.15, contactDamage: 2, attack: 'boss', shotDamage: 2, gems: 30, score: 2000 },
 };
 
 export const PROJECTILE_RADIUS = 0.26;

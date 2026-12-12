@@ -68,6 +68,13 @@ export interface Enemy extends Body {
   /** Flash/stagger after being hit (scaled ticks). */
   hurtTicks: number;
   animPhase: number;
+  /** Charge / attack direction (beetle charge, boss lunge). */
+  dirX: number;
+  dirZ: number;
+  /** Damage taken since the last stagger (boss). */
+  staggerAccum: number;
+  /** Boss attack cycle index. */
+  pattern: number;
   dead: boolean;
 }
 
@@ -123,4 +130,7 @@ export type SimEvent =
   | { type: 'pickup'; x: number; z: number; kind: LootKind; value: number }
   | { type: 'hazard'; x: number; z: number; radius: number }
   | { type: 'potBreak'; x: number; z: number }
-  | { type: 'cut'; x: number; z: number };
+  | { type: 'cut'; x: number; z: number }
+  | { type: 'armor'; x: number; z: number }
+  | { type: 'bossStagger'; x: number; z: number }
+  | { type: 'charge'; x: number; z: number };

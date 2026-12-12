@@ -92,3 +92,8 @@ body.chrono-slow #ui::before { content: ''; position: absolute; inset: 0; pointe
 .save-row { flex-wrap: wrap; justify-content: flex-start; }
 .save-row textarea { width: 100%; min-height: 60px; font: 12px ui-monospace, monospace; background: #0f172a; color: var(--ink); border: 2px solid #475569; }
 .save-msg { min-width: 10em; color: var(--gold); }
+.hud-boss { position: absolute; left: 50%; top: calc(var(--safe-top) + 4px); transform: translateX(-50%); width: min(60vw, 520px); display: none; text-align: center; pointer-events: none; }
+.hud-boss.on { display: block; }
+.hud-boss-name { font-size: 13px; letter-spacing: 0.04em; color: #fecdd3; text-shadow: 0 2px 0 #000; }
+.hud-boss-track { height: 10px; border: 2px solid #000; background: #1f1029; margin-top: 3px; }
+.hud-boss-fill { height: 100%; background: linear-gradient(#fb7185, #e11d48); transition: width 0.15s; }

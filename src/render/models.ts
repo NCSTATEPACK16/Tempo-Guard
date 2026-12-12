@@ -370,6 +370,53 @@ export function createGolemModel() {
   return { root, parts: { bodyGroup, leftArm, rightArm, leftLeg, rightLeg, core } };
 }
 
+/** Armored Beetle: a low bronze shell with a horn; the soft underside glows when dazed. */
+export function createBeetleModel() {
+  const root = new THREE.Group();
+  const bodyGroup = new THREE.Group();
+  root.add(bodyGroup);
+  const shellMat = mat(0x92400e, 0.35, 0.55);
+  const plateMat = mat(0xd97706, 0.3, 0.7);
+  const bellyMat = mat(0xfca5a5, 0.6, 0.05, 0xf43f5e, 0.25);
+  const eyeMat = mat(0xfef08a, 0.2, 0.1, 0xfacc15, 0.9);
+
+  const belly = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.66, 0.22, 10), bellyMat);
+  belly.position.y = 0.28;
+  bodyGroup.add(belly);
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.72, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), shellMat);
+  shell.scale.set(1, 0.75, 1.2);
+  shell.position.y = 0.36;
+  bodyGroup.add(shell);
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 1.5), plateMat);
+  ridge.position.set(0, 0.88, -0.05);
+  bodyGroup.add(ridge);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.32, 0.34), shellMat);
+  head.position.set(0, 0.42, 0.86);
+  bodyGroup.add(head);
+  const horn = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.55, 6), plateMat);
+  horn.rotation.x = Math.PI / 2.6;
+  horn.position.set(0, 0.62, 1.08);
+  bodyGroup.add(horn);
+  for (const x of [-0.14, 0.14]) {
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.04), eyeMat);
+    eye.position.set(x, 0.48, 1.04);
+    bodyGroup.add(eye);
+  }
+  const legGeo = new THREE.BoxGeometry(0.5, 0.08, 0.1);
+  const legs: THREE.Mesh[] = [];
+  for (const z of [-0.4, 0, 0.4]) {
+    for (const side of [-1, 1]) {
+      const leg = new THREE.Mesh(legGeo, shellMat);
+      leg.position.set(side * 0.7, 0.18, z);
+      leg.rotation.z = side * -0.4;
+      bodyGroup.add(leg);
+      legs.push(leg);
+    }
+  }
+  enableShadows(root);
+  return { root, parts: { bodyGroup, leftLeg: legs[0], rightLeg: legs[1], core: belly } };
+}
+
 /**
  * BOSS: Kronos Wyrm-Knight (Stage 5 Final Boss)
  */
