@@ -2,8 +2,13 @@ import * as THREE from 'three';
 import type { SimEvent } from '../sim/entities';
 import { TUNING } from '../sim/tuning';
 
+const MAX_PARTICLES = 512;
+
 interface Particle {
-  mesh: THREE.Mesh;
+  x: number;
+  y: number;
+  z: number;
+  color: THREE.Color;
   vx: number;
   vy: number;
   vz: number;
@@ -21,12 +26,22 @@ interface Arc {
 /** Short-lived effects driven by sim events. Cosmetic only, so it may use Math.random. */
 export class Vfx {
   private readonly particleGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
-  private readonly particleMats = new Map<number, THREE.MeshBasicMaterial>();
+  private readonly particleMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  /** Every particle in one instanced draw call (PRD §3.2). */
+  private readonly particleMesh: THREE.InstancedMesh;
+  private readonly tmp = new THREE.Object3D();
   private readonly particles: Particle[] = [];
   private readonly arcs: Arc[] = [];
   shake = 0;
 
-  constructor(private readonly scene: THREE.Scene, private readonly reducedMotion: () => boolean) {}
+  constructor(private readonly scene: THREE.Scene, private readonly reducedMotion: () => boolean) {
+    this.particleMesh = new THREE.InstancedMesh(this.particleGeo, this.particleMat, MAX_PARTICLES);
+    this.particleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.particleMesh.setColorAt(0, new THREE.Color(0xffffff));
+    this.particleMesh.count = 0;
+    this.particleMesh.frustumCulled = false;
+    scene.add(this.particleMesh);
+  }
 
   handle(e: SimEvent): void {
     switch (e.type) {
@@ -100,24 +115,13 @@ export class Vfx {
     if (!this.reducedMotion()) this.shake = Math.max(this.shake, m);
   }
 
-  private mat(color: number): THREE.MeshBasicMaterial {
-    let m = this.particleMats.get(color);
-    if (!m) {
-      m = new THREE.MeshBasicMaterial({ color });
-      this.particleMats.set(color, m);
-    }
-    return m;
-  }
-
   burst(x: number, y: number, z: number, color: number, count: number, speed: number): void {
-    for (let i = 0; i < count; i++) {
-      const mesh = new THREE.Mesh(this.particleGeo, this.mat(color));
-      mesh.position.set(x, y, z);
-      this.scene.add(mesh);
+    const c = new THREE.Color(color);
+    for (let i = 0; i < count && this.particles.length < MAX_PARTICLES; i++) {
       const a = Math.random() * Math.PI * 2;
       const s = (0.35 + Math.random() * 0.65) * speed;
       const life = 0.35 + Math.random() * 0.25;
-      this.particles.push({ mesh, vx: Math.cos(a) * s, vy: 2 + Math.random() * 4.5, vz: Math.sin(a) * s, life, maxLife: life });
+      this.particles.push({ x, y, z, color: c, vx: Math.cos(a) * s, vy: 2 + Math.random() * 4.5, vz: Math.sin(a) * s, life, maxLife: life });
     }
   }
 
@@ -133,19 +137,26 @@ export class Vfx {
   }
 
   update(dt: number): void {
-    for (let i = this.particles.length - 1; i >= 0; i--) {
+    let n = 0;
+    for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i]!;
       p.life -= dt;
+      if (p.life <= 0) continue;
       p.vy -= 14 * dt;
-      p.mesh.position.x += p.vx * dt;
-      p.mesh.position.y = Math.max(0.08, p.mesh.position.y + p.vy * dt);
-      p.mesh.position.z += p.vz * dt;
-      p.mesh.scale.setScalar(Math.max(0.01, p.life / p.maxLife));
-      if (p.life <= 0) {
-        this.scene.remove(p.mesh);
-        this.particles.splice(i, 1);
-      }
+      p.x += p.vx * dt;
+      p.y = Math.max(0.08, p.y + p.vy * dt);
+      p.z += p.vz * dt;
+      this.tmp.position.set(p.x, p.y, p.z);
+      this.tmp.scale.setScalar(Math.max(0.01, p.life / p.maxLife));
+      this.tmp.updateMatrix();
+      this.particleMesh.setMatrixAt(n, this.tmp.matrix);
+      this.particleMesh.setColorAt(n, p.color);
+      this.particles[n++] = p;
     }
+    this.particles.length = n;
+    this.particleMesh.count = n;
+    this.particleMesh.instanceMatrix.needsUpdate = true;
+    if (this.particleMesh.instanceColor) this.particleMesh.instanceColor.needsUpdate = true;
     for (let i = this.arcs.length - 1; i >= 0; i--) {
       const a = this.arcs[i]!;
       a.life -= dt;
@@ -163,13 +174,14 @@ export class Vfx {
   }
 
   dispose(): void {
-    for (const p of this.particles) this.scene.remove(p.mesh);
+    this.scene.remove(this.particleMesh);
+    this.particleMesh.dispose();
     for (const a of this.arcs) {
       this.scene.remove(a.mesh);
       a.mesh.geometry.dispose();
       a.mat.dispose();
     }
     this.particleGeo.dispose();
-    for (const m of this.particleMats.values()) m.dispose();
+    this.particleMat.dispose();
   }
 }

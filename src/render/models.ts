@@ -13,7 +13,8 @@ function mat(color: number, roughness = 0.45, metalness = 0.1, emissive = 0x0000
 function enableShadows<T extends THREE.Object3D>(obj: T): T {
   obj.traverse((child) => {
     if ((child as THREE.Mesh).isMesh) {
-      child.castShadow = true;
+      // Characters use blob shadows (one instanced draw); only the static arena casts real ones.
+      child.castShadow = false;
       child.receiveShadow = true;
     }
   });
