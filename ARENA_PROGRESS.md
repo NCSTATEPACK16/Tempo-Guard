@@ -4,9 +4,9 @@ Clockwork Duel and Neon Rift share `@arena/core`. Each game has its own section 
 
 ## Core
 
-Owned by the Duel session until tag `core-v0.1`; after that either session may open a `core:` PR (check `gh pr list` first).
+Owned by the Duel session until tag `core-v0.1`. Round 1 (branch `duel/round-1`) = slices 1–6, one PR. Round 2 = slices 7–10, round 3 = slices 11–16. after that either session may open a `core:` PR (check `gh pr list` first).
 
-- [x] 1. Workspace scaffold (`core/1-workspace-scaffold`)
+- [x] 1. Workspace scaffold
 - [ ] 2. Core sim kernel: fixed loop, rng, replay hash, math, entity/timeScale/hit-stop world
 - [ ] 3. Core platform: semantic input, audio, IndexedDB save + migrate, PWA toast, per-game netlify.toml
 - [ ] 4. Verbs, posture, deflect, dash i-frames, time power, hit-stop
@@ -14,14 +14,15 @@ Owned by the Duel session until tag `core-v0.1`; after that either session may o
 - [ ] 6. Render bridge + CORE_API.md, then tag `core-v0.1`
 
 **Milestone flags for Neon Rift:**
-- M0 Foundation merged: not yet (slices 1–3)
+- M0 Foundation committed on `duel/round-1`: not yet (slices 1–3)
+- Round 1 merged to `main`: not yet
 - `core-v0.1` tagged: not yet
 
 ## Clockwork Duel
 
 **Done:** slice 1 scaffold (`games/duel` boots a placeholder clock-face scene, smoke e2e at desktop and phone sizes).
 
-**In-flight:** none.
+**In-flight:** round 1 on `duel/round-1` (no PR until slices 1–6 are done).
 
 **Next:** slice 2, core sim kernel.
 

@@ -31,7 +31,8 @@ Two more games live in this repo as npm workspaces, alongside Tempo Guard. Tempo
 - `tools/blender/`: headless Blender scripts that emit GLBs into `games/<game>/public/models/`.
 - Commands: `npm run dev:duel`, `build:duel`, `preview:duel`, `e2e:duel` (Rift adds its own `*:rift` scripts). Across all workspaces: `lint:games`, `typecheck:games`, `test:games`, `build:games`, `e2e:games`.
 - Ports: Tempo Guard 5173/4173, Duel 5174/4174, Rift 5175/4175 (dev/preview).
-- Branches: `core/<n>-<slug>`, `duel/<n>-<slug>`, `rift/<n>-<slug>`. After tag `core-v0.1`, a breaking core change needs its own PR titled `core:` that updates both games.
+- Workflow: one branch per round, `duel/round-<N>` or `rift/round-<N>`, cut from `main`. Core work rides on the same branch. Each slice ends with lint, typecheck, test, build and e2e run locally, then a commit and a push as backup. Open one PR per round once its milestones are done, then squash-merge when CI is green. Duel rounds: 1 = M0+M1 (then tag `core-v0.1`), 2 = M2, 3 = M3 to the Beta gate.
+- After tag `core-v0.1`, a breaking core change needs its own PR titled `core:` that updates both games.
 - Status lives in `ARENA_PROGRESS.md` (sections Core / Clockwork Duel / Neon Rift / Core changelog), not in `PROGRESS.md`.
 - The invariants above apply to `packages/core/src/sim/` and `games/*/src/sim/`:
   - They are pure TypeScript with seeded rng only, and they read the semantic actions `move`, `strike`, `guard`, `dash`, `time`, `pause`.
