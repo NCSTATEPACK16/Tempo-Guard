@@ -7,7 +7,7 @@ Clockwork Duel and Neon Rift share `@arena/core`. Each game has its own section 
 Owned by the Duel session until tag `core-v0.1`. Round 1 (branch `duel/round-1`) = slices 1–6, one PR. Round 2 = slices 7–10, round 3 = slices 11–16. after that either session may open a `core:` PR (check `gh pr list` first).
 
 - [x] 1. Workspace scaffold
-- [ ] 2. Core sim kernel: fixed loop, rng, replay hash, math, entity/timeScale/hit-stop world
+- [x] 2. Core sim kernel: fixed loop, rng, replay hash, math, entity/timeScale/hit-stop world
 - [ ] 3. Core platform: semantic input, audio, IndexedDB save + migrate, PWA toast, per-game netlify.toml
 - [ ] 4. Verbs, posture, deflect, dash i-frames, time power, hit-stop
 - [ ] 5. Telegraphs, attack-token cap, auto-aim, projectiles with reflection
@@ -20,11 +20,13 @@ Owned by the Duel session until tag `core-v0.1`. Round 1 (branch `duel/round-1`)
 
 ## Clockwork Duel
 
-**Done:** slice 1 scaffold (`games/duel` boots a placeholder clock-face scene, smoke e2e at desktop and phone sizes).
+**Done:**
+- Slice 1, scaffold: `games/duel` boots a placeholder clock-face scene, with smoke e2e at desktop and phone sizes.
+- Slice 2, core sim kernel: `FixedLoop`, `Rng`, `Hasher`, math, semantic input, `World` (entities, timeScale, hit-stop, unscaled countdowns, input buffer, events), and `runReplay`. A 600-tick replay hashes identically at 30, 60, 120 and 144 Hz.
 
 **In-flight:** round 1 on `duel/round-1` (no PR until slices 1–6 are done).
 
-**Next:** slice 2, core sim kernel.
+**Next:** slice 3, core platform.
 
 - [ ] 7. Arena + hero, camera, HUD, touch layout
 - [ ] 8. Wave director, Hours 1–4, Pendulum Warden
@@ -52,3 +54,4 @@ Owned by the Neon Rift session.
 ## Core changelog
 
 - 0.0.1 (slice 1): `FIXED_DT`, `TICK_HZ`, `CORE_VERSION`. Entry points `@arena/core` and `@arena/core/sim`.
+- slice 2: sim kernel (`tuning`, `FixedLoop`, `Rng`, `Hasher`, math, input, `World`, `runReplay`). See CORE_API.md.

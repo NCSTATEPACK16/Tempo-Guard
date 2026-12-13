@@ -1,6 +1,6 @@
 // Clockwork Duel entry. Slice 1: a placeholder dusk scene proving the three.js + @arena/core wiring.
 import * as THREE from 'three';
-import { CORE_VERSION, FIXED_DT } from '@arena/core';
+import { CORE_VERSION, FIXED_DT, FixedLoop } from '@arena/core';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -43,15 +43,13 @@ window.addEventListener('resize', resize);
 resize();
 
 let ticks = 0;
-let acc = 0;
+const loop = new FixedLoop(() => {
+  ticks++;
+});
 let last = performance.now();
 renderer.setAnimationLoop((now: number) => {
-  acc += Math.min(0.25, (now - last) / 1000);
+  loop.advance((now - last) / 1000);
   last = now;
-  while (acc >= FIXED_DT) {
-    ticks++;
-    acc -= FIXED_DT;
-  }
   pivot.rotation.y = -ticks * FIXED_DT * 0.2;
   renderer.render(scene, camera);
 });
