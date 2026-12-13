@@ -1,0 +1,20 @@
+{
+  "name": "@arena/duel",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Clockwork Duel: a toon-brass posture duel on a giant clock face.",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc -p tsconfig.json && vite build",
+    "preview": "vite preview --host",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@arena/core": "0.0.1",
+    "three": "0.187.0"
+  }
+}

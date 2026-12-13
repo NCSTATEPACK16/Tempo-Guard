@@ -23,3 +23,18 @@ Status and next step: `PROGRESS.md`. Original prototype: git tag `prototype-v0`.
 - Update `PROGRESS.md` (Done / In-flight / Next / Gotchas / Manual verification) in every PR.
 - Handoff between agents happens only at a merged-PR boundary. If you must stop mid-slice: commit WIP to the branch and fill in "In-flight" in PROGRESS.md with the file list and next step.
 - Style disputes are settled by this file; correctness by CI.
+
+## Arena games (Clockwork Duel, Neon Rift)
+Two more games live in this repo as npm workspaces, alongside Tempo Guard. Tempo Guard stays at the root, and root `npm run dev/build/test/e2e` still mean Tempo Guard.
+- `packages/core/` (`@arena/core`): shared sim kernel plus thin three.js/DOM helpers. Its API is documented in `packages/core/CORE_API.md`.
+- `games/duel/`: Clockwork Duel. `games/rift/`: Neon Rift. Each folder is owned by its own session, so never edit the other game's folder.
+- `tools/blender/`: headless Blender scripts that emit GLBs into `games/<game>/public/models/`.
+- Commands: `npm run dev:duel`, `build:duel`, `preview:duel`, `e2e:duel` (Rift adds its own `*:rift` scripts). Across all workspaces: `lint:games`, `typecheck:games`, `test:games`, `build:games`, `e2e:games`.
+- Ports: Tempo Guard 5173/4173, Duel 5174/4174, Rift 5175/4175 (dev/preview).
+- Branches: `core/<n>-<slug>`, `duel/<n>-<slug>`, `rift/<n>-<slug>`. After tag `core-v0.1`, a breaking core change needs its own PR titled `core:` that updates both games.
+- Status lives in `ARENA_PROGRESS.md` (sections Core / Clockwork Duel / Neon Rift / Core changelog), not in `PROGRESS.md`.
+- The invariants above apply to `packages/core/src/sim/` and `games/*/src/sim/`:
+  - They are pure TypeScript with seeded rng only, and they read the semantic actions `move`, `strike`, `guard`, `dash`, `time`, `pause`.
+  - `FIXED_DT = 1/60`, with per-entity `timeScale`. Time power, hit-stop and dash i-frames count unscaled ticks, and hit-stop freezes everything.
+  - Tunables live in `tuning.ts`: core defaults plus per-game overrides. Content lives in data tables.
+  - A 600-tick replay must hash identically at 60 Hz and 120 Hz render rates.
