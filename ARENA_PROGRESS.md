@@ -15,8 +15,8 @@ Owned by the Duel session until tag `core-v0.1`. Round 1 (branch `duel/round-1`)
 
 **Milestone flags for Neon Rift:**
 - **M0 Foundation committed on duel/round-1 at 994926b** (slices 1–3: workspaces, `@arena/core/sim` kernel, `@arena/core/platform`). Neon Rift can branch from this commit.
-- Round 1 merged to `main`: not yet
-- `core-v0.1` tagged: not yet
+- Round 1 merged to `main`: yes (#16, c1d6fde)
+- `core-v0.1` tagged: yes (c1d6fde)
 
 ## Clockwork Duel
 
@@ -73,14 +73,14 @@ Owned by the Duel session until tag `core-v0.1`. Round 1 (branch `duel/round-1`)
 
 Owned by the Neon Rift session. Round 1 (branch `rift/round-1`) = R1–R3, one PR, opened after Duel's round-1 PR merges. Round 2 = R4–R8 (needs `core-v0.1`), round 3 = R9–R13 to the Beta gate.
 
-**Done (on `rift/round-1`, not yet on `main`):**
+**Done (round 1, PR from `rift/round-1`):**
 - R1, scaffold: `games/rift` (`@arena/rift`), root scripts `dev:rift`, `build:rift`, `preview:rift`, `e2e:rift`, `perf:rift`. Playwright smoke at desktop 1280×720 and phone 844×390 with zero console/page errors. CI needed no edit: the existing `arena` and `arena-e2e` jobs already run every workspace through `-ws`.
 - R2, environment: `src/render/environment.ts` draws the grid floor shader, horizon sun and glow band, and wireframe monoliths. Sector looks live in `src/data/sectors.ts`: Cyan Drift (grid slides), Magenta Static (glitch bands), Gold Collapse (the floor falls away past the arena). Sector changes cross-fade uniforms with a wipe front and allocate nothing; an e2e cycles sectors 24 times and checks GPU geometries, textures and programs stay flat. Bloom tiers are in `src/data/tiers.ts` and `src/render/post.ts`: phone bloom is half resolution (e2e-checked). Ambient pulse rings are dim; reduced motion turns off pulses, glitch bands and the wipe. Dev scene: `?dev&view=env` (keys 1/2/3, V camera, O Overdrive, M motion, P pulse).
 - R3, swarm rendering: `src/render/swarm.ts` keeps one InstancedMesh pool per foe type (9 types) with a single "neon glass" fresnel shader; desktop and tablet add a wireframe overlay sharing the same buffers. It interpolates from `src/sim/stubSwarm.ts`, a pure seeded stub sim on `@arena/core`'s `World` (600-tick replay hashes identically at 60 and 120 Hz). `src/render/perf.ts` is the perf counter. Phone tier with 400 foes: 9 swarm draws, 45 total, 0.5–1 ms CPU per frame, 60.0 fps with 0 slow frames on the Mac GPU (`npm run perf:rift`).
 
-**In-flight:** nothing. Round 1 waits for Duel's round-1 PR to merge, then rebase and open the PR.
+**In-flight:** round 1 PR.
 
-**Next:** R4, hero on the core verbs (needs `core-v0.1`).
+**Next:** round 2 (R4–R8) on `rift/round-2`, starting with R4, the hero on the core verbs.
 
 **Gotchas:**
 - Sector colours are authored as sRGB hex and stored linear (`hex()` in `sectors.ts`); the shaders work in linear and `OutputPass` encodes.
