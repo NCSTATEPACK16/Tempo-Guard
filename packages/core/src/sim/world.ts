@@ -64,8 +64,9 @@ export class World<E extends Entity = Entity, Ev extends { type: string } = { ty
     return FIXED_DT * e.timeScale;
   }
 
-  spawn(spec: SpawnSpec<E>): E {
-    const s = spec as SpawnSpec<E> & Partial<Entity>;
+  /** Add an entity. With a union `E`, pass the member type: `spawn<Foe>({...})`. */
+  spawn<S extends E = E>(spec: SpawnSpec<S>): S {
+    const s = spec as SpawnSpec<S> & Partial<Entity>;
     const facing = s.facing ?? 0;
     const e = {
       ...spec,
@@ -76,7 +77,7 @@ export class World<E extends Entity = Entity, Ev extends { type: string } = { ty
       prevFacing: s.prevFacing ?? facing,
       timeScale: s.timeScale ?? 1,
       dead: s.dead ?? false,
-    } as E;
+    } as S;
     this.entities.push(e);
     return e;
   }

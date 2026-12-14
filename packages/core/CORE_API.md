@@ -135,3 +135,54 @@ w.step(input, (world, input) => { /* game systems */ });
 
 ### PWA
 `setupUpdateToast({ register, canShowNow, parent?, recheckEvent?, text? })`. Pass `registerSW` from `virtual:pwa-register`; core never imports the virtual module. The toast reads "Update available · Reload · Later" and appears only when `canShowNow()` is true. It re-checks on the `'arena:menu'` window event. Use vite-plugin-pwa with `registerType: 'prompt'`.
+
+## Combat kernel (`@arena/core/sim`, `combat/`)
+
+The shared verbs, posture and foe attack lifecycle. Games supply content (`ComboDef`, `FoeAttackDef` tables), tuning overrides and foe AI.
+
+### `new Combat({ seed, tuning?, combo?, attacks?, bounds?, inputBufferTicks? })`
+
+- `world`: the `World<CombatEntity, CombatEvent>`. Games read `world.drainEvents()` for VFX and audio.
+- `hero`: the `Hero` entity. `tuning` holds `COMBAT_TUNING` merged with the overrides. `combo` is the active moveset; swap it to change Mainspring.
+- `assist`: `{ deflectWindowBonus, aimCone }`. The game sets these from settings or the device, for example +2 ticks and a cone of -1 on touch.
+- `attacks`: the table used to resolve `FoeAttackDef.next` chains. `bounds(x, z, r)` keeps bodies in the arena; it defaults to a circle of `tuning.arena.radius`.
+- `step(input)`: one tick, run as time, then hero, then foes.
+- `spawnFoe(FoeSpec)` returns a `Foe`. FoeSpec fields: `x`, `z`, `hp`, `maxPosture`, `radius`, `type?`, `facing?`, `mass?`, `flinchEvery?`, `superArmor?`, `phases?`, `windupMult?`, `baseTimeScale?`, `dmgMult?`.
+- Queries: `foes()`, `foeById(id)`, `nearestFoe(range, filter?)`, `deflectWindow()`, `timeActive`.
+- Foe control, for game AI:
+  - `startFoeAttack(foe, def)` runs windup, then active (melee arc check, lunge), then recover, then a chain to `next`. The foe tracks the hero for the first 70% of the windup, then commits.
+  - `foeGuard(foe, sec)`. While a foe guards, a light hit from the front only deals half posture.
+  - Set `foe.wantVx` and `foe.wantVz` each tick; the kernel damps velocity toward them while the foe is idle or guarding.
+- Hooks you can call:
+  - `resolveIncoming(IncomingHit)` returns `'deflect' | 'block' | 'dodge' | 'hit'`. Use it for hazards and projectiles too.
+  - `addPosture(foe, p)`, `damageFoe(foe, dmg, posture, heavy)`, `killFoe(foe, deathblow)`, `addTimeMeter(v)`, `softLock(range)`.
+- `hash(extra?)`: replay hash including combat state.
+
+### Verbs (semantic actions)
+
+- **Strike.**
+  - A tap runs the combo: `combo.hits`, with buffered presses chaining after `chainFrom`.
+  - Holding strike after a swing ends charges for `combo.chargeTicks`; releasing then fires `combo.heavy`.
+  - Strike during a dash fires `combo.dashStrike`.
+  - A strike near a **Broken** foe (within `deathblow.range`) becomes a **Deathblow**. It lands at `deathblow.landTicks` and kills, or spends a phase.
+- **Guard.**
+  - A press opens the perfect-deflect window `deflectWindow()` (10 ticks by default, plus the assist bonus).
+  - A hit inside the window is a **deflect**: no damage, a posture refund, time meter, hit-stop, and the attacker takes posture times 1.4 and recoils.
+  - Holding guard after the window has closed **blocks**: 12% chip damage plus posture. A full posture bar means **Guard Broken** for 60 ticks.
+  - A whiffed press shrinks the next window by 4 ticks, at most twice. The penalty clears after 40 ticks without a press, or on a landed deflect.
+  - Unblockable attacks ignore guard.
+- **Dash.** Gives 9 i-frame ticks of 12 and a 25-tick cooldown, and cancels swing, charge and hurt recovery. It's buffered.
+- **Time.**
+  - It needs a full meter. The meter fills from deflects (24), hits (4, or 6 heavy) and deathblows (15), and doesn't fill while active.
+  - Active for 240 unscaled ticks, which pause during hit-stop. Foes run at `timeScale` 0.3 times their `baseTimeScale`. The hero always stays at 1.
+
+### Posture
+- Foe posture fills from hits and deflects. It recovers at 12% of max per second, starting 1.4 s after the last posture hit.
+- A full bar means **Broken** for 2.4 s (scaled time). After that, the bar resets to 50%.
+- Hero posture fills from blocks and recovers at 22/s, or 6/s while guarding.
+
+### Types
+`Hero`, `Foe`, `HeroState`, `FoeState`, `StrikeDef`, `ComboDef`, `FoeAttackDef` (seconds, scaled; includes `telegraph` and `width` for slice 5), `TimePower`, `CombatEvent`, `CombatTuning`, `COMBAT_TUNING`, `DEFAULT_COMBO`, `IncomingHit`, `HitResult`, `CombatAssist`, `FoeSpec`, plus the helpers `inArc` and `damp`.
+
+### Events (`CombatEvent`)
+`swing`, `charged`, `hit`, `foeGuarded`, `deflect`, `block`, `guardBroken`, `dodge`, `heroHurt`, `heroDeath`, `guardPress`, `dash`, `break`, `deathblowStart`, `deathblow`, `phase`, `kill`, `foeWindup`, `foeStrike`, `timeStart`, `timeEnd`.

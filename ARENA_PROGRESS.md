@@ -9,7 +9,7 @@ Owned by the Duel session until tag `core-v0.1`. Round 1 (branch `duel/round-1`)
 - [x] 1. Workspace scaffold
 - [x] 2. Core sim kernel: fixed loop, rng, replay hash, math, entity/timeScale/hit-stop world
 - [x] 3. Core platform: semantic input, audio, IndexedDB save + migrate, PWA toast, per-game netlify.toml
-- [ ] 4. Verbs, posture, deflect, dash i-frames, time power, hit-stop
+- [x] 4. Verbs, posture, deflect, dash i-frames, time power, hit-stop
 - [ ] 5. Telegraphs, attack-token cap, auto-aim, projectiles with reflection
 - [ ] 6. Render bridge + CORE_API.md, then tag `core-v0.1`
 
@@ -24,10 +24,17 @@ Owned by the Duel session until tag `core-v0.1`. Round 1 (branch `duel/round-1`)
 - Slice 1, scaffold: `games/duel` boots a placeholder clock-face scene, with smoke e2e at desktop and phone sizes.
 - Slice 2, core sim kernel: `FixedLoop`, `Rng`, `Hasher`, math, semantic input, `World` (entities, timeScale, hit-stop, unscaled countdowns, input buffer, events), and `runReplay`. A 600-tick replay hashes identically at 30, 60, 120 and 144 Hz.
 - Slice 3, core platform: `InputManager` (keyboard and mouse, gamepad, touch stick plus four buttons in the safe area, left-handed mirror), `SynthAudio` with iOS unlock and resume plus an SFX palette, an IndexedDB save with `createMigrator` and an export codec, the PWA update toast, and `runRafLoop`. Duel has PWA (`registerType: 'prompt'`), generated icons, and a committed but unconnected `games/duel/netlify.toml`.
+- Slice 4, combat kernel: the `Combat` class in `@arena/core`.
+  - Strike: 3-hit combo, hold for a heavy, dash-strike.
+  - Guard: deflect window with a spam penalty, block, guard break.
+  - Dash: i-frames, cancels recovery, cooldown.
+  - Time power: meter, per-entity foe `timeScale`, hero unaffected.
+  - Posture on both sides, Break into Deathblow, multi-phase foes, foe attack lifecycle, hit-stop.
+  - Numbers are ported from the Duel prototype. 22 acceptance tests, including a 600-tick duel replay at 60 and 120 Hz.
 
 **In-flight:** round 1 on `duel/round-1` (no PR until slices 1–6 are done).
 
-**Next:** slice 4, verbs, posture, deflect, dash, time power, hit-stop.
+**Next:** slice 5: telegraphs, the attack-token cap, auto-aim, and projectiles with reflection.
 
 - [ ] 7. Arena + hero, camera, HUD, touch layout
 - [ ] 8. Wave director, Hours 1–4, Pendulum Warden
@@ -64,3 +71,4 @@ Owned by the Neon Rift session.
 - 0.0.1 (slice 1): `FIXED_DT`, `TICK_HZ`, `CORE_VERSION`. Entry points `@arena/core` and `@arena/core/sim`.
 - slice 2: sim kernel (`tuning`, `FixedLoop`, `Rng`, `Hasher`, math, input, `World`, `runReplay`). See CORE_API.md.
 - slice 3: `@arena/core/platform` (input, audio, save, PWA toast, `runRafLoop`). See CORE_API.md.
+- slice 4: `Combat` kernel, `COMBAT_TUNING`, `DEFAULT_COMBO`, combat types and events. `World.spawn` is now generic (`spawn<S extends E>`). See CORE_API.md.

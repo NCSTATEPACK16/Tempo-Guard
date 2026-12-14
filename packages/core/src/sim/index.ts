@@ -7,3 +7,4 @@ export * from './math';
 export * from './input';
 export * from './world';
 export * from './replay';
+export * from './combat/index';
