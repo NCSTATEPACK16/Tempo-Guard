@@ -15,7 +15,7 @@
     "perf:gpu": "RIFT_GPU=1 RIFT_PERF_STRICT=1 playwright test swarm-perf --project phone"
   },
   "dependencies": {
-    "@arena/core": "0.0.1",
+    "@arena/core": "0.1.0",
     "three": "0.187.0"
   }
 }
