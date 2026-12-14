@@ -6,12 +6,13 @@
   "description": "Clockwork Duel: a toon-brass posture duel on a giant clock face.",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc -p tsconfig.json && vite build",
+    "build": "tsc -p tsconfig.json && vite build && node scripts/check-build.mjs",
     "preview": "vite preview --host",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "icons": "node scripts/gen-icons.mjs"
   },
   "dependencies": {
     "@arena/core": "0.0.1",

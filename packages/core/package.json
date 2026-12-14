@@ -6,7 +6,8 @@
   "description": "Shared sim kernel and thin three.js/DOM helpers for Clockwork Duel and Neon Rift.",
   "exports": {
     ".": "./src/index.ts",
-    "./sim": "./src/sim/index.ts"
+    "./sim": "./src/sim/index.ts",
+    "./platform": "./src/platform/index.ts"
   },
   "scripts": {
     "lint": "eslint .",

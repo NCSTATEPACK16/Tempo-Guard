@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.arena.json",
-  "compilerOptions": { "types": ["vite/client", "node"] },
+  "compilerOptions": { "types": ["vite/client", "vite-plugin-pwa/client", "node"] },
   "include": ["src", "tests", "*.ts"]
 }

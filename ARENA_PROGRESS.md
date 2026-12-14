@@ -8,7 +8,7 @@ Owned by the Duel session until tag `core-v0.1`. Round 1 (branch `duel/round-1`)
 
 - [x] 1. Workspace scaffold
 - [x] 2. Core sim kernel: fixed loop, rng, replay hash, math, entity/timeScale/hit-stop world
-- [ ] 3. Core platform: semantic input, audio, IndexedDB save + migrate, PWA toast, per-game netlify.toml
+- [x] 3. Core platform: semantic input, audio, IndexedDB save + migrate, PWA toast, per-game netlify.toml
 - [ ] 4. Verbs, posture, deflect, dash i-frames, time power, hit-stop
 - [ ] 5. Telegraphs, attack-token cap, auto-aim, projectiles with reflection
 - [ ] 6. Render bridge + CORE_API.md, then tag `core-v0.1`
@@ -23,10 +23,11 @@ Owned by the Duel session until tag `core-v0.1`. Round 1 (branch `duel/round-1`)
 **Done:**
 - Slice 1, scaffold: `games/duel` boots a placeholder clock-face scene, with smoke e2e at desktop and phone sizes.
 - Slice 2, core sim kernel: `FixedLoop`, `Rng`, `Hasher`, math, semantic input, `World` (entities, timeScale, hit-stop, unscaled countdowns, input buffer, events), and `runReplay`. A 600-tick replay hashes identically at 30, 60, 120 and 144 Hz.
+- Slice 3, core platform: `InputManager` (keyboard and mouse, gamepad, touch stick plus four buttons in the safe area, left-handed mirror), `SynthAudio` with iOS unlock and resume plus an SFX palette, an IndexedDB save with `createMigrator` and an export codec, the PWA update toast, and `runRafLoop`. Duel has PWA (`registerType: 'prompt'`), generated icons, and a committed but unconnected `games/duel/netlify.toml`.
 
 **In-flight:** round 1 on `duel/round-1` (no PR until slices 1–6 are done).
 
-**Next:** slice 3, core platform.
+**Next:** slice 4, verbs, posture, deflect, dash, time power, hit-stop.
 
 - [ ] 7. Arena + hero, camera, HUD, touch layout
 - [ ] 8. Wave director, Hours 1–4, Pendulum Warden
@@ -43,9 +44,16 @@ Owned by the Duel session until tag `core-v0.1`. Round 1 (branch `duel/round-1`)
 - ESLint 10 looks config up per file. The root `eslint.config.js` ignores `packages/`, `games/` and `tools/`. Each workspace has its own `eslint.config.js` that calls `arenaConfig()` from `eslint.arena.js`.
 - `@arena/core` exports point at TS source. Vite, vitest and tsc (`moduleResolution: Bundler`) consume it directly with no build step.
 - Ports: Duel dev 5174, preview 4174.
+- Tempo Guard's root e2e suite is load-sensitive on this Mac: it also fails 2 of 7 specs on a clean `main` checkout when other sessions are busy. Treat CI as the judge for it.
+- Core never imports `virtual:pwa-register`. Games pass `registerSW` into `setupUpdateToast`.
 
 **Manual verification:**
-- None yet.
+- On iPhone, landscape:
+  1. Run `npm run build:duel`, then `npm run preview:duel`. It listens on the LAN, port 4174.
+  2. Open `http://<mac-ip>:4174`.
+  3. Tap once and expect the touch overlay. The four buttons should be reachable with the right thumb and clear the home indicator.
+  4. Drag the stick and expect the pink marker to move.
+  5. Tap Strike or Guard and expect a sound. With the ringer off, there's no sound until "sound in silent mode" ships in slice 10.
 
 ## Neon Rift
 
@@ -55,3 +63,4 @@ Owned by the Neon Rift session.
 
 - 0.0.1 (slice 1): `FIXED_DT`, `TICK_HZ`, `CORE_VERSION`. Entry points `@arena/core` and `@arena/core/sim`.
 - slice 2: sim kernel (`tuning`, `FixedLoop`, `Rng`, `Hasher`, math, input, `World`, `runReplay`). See CORE_API.md.
+- slice 3: `@arena/core/platform` (input, audio, save, PWA toast, `runRafLoop`). See CORE_API.md.

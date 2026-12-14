@@ -10,8 +10,9 @@ This is the contract that Clockwork Duel (`games/duel`) and Neon Rift (`games/ri
 |---|---|---|
 | `@arena/core` | Everything below, plus `CORE_VERSION` | |
 | `@arena/core/sim` | Pure sim kernel | No DOM, no three.js, no `Math.random` (ESLint-enforced in `src/sim/`) |
+| `@arena/core/platform` | Browser layer: input devices, audio, save, PWA toast, rAF driver | May touch the DOM. Never import it from sim code. |
 
-Later slices add `@arena/core/render` (three.js helpers) and `@arena/core/platform` (input devices, audio, save, PWA toast, UI shell).
+A later slice adds `@arena/core/render` (three.js helpers).
 
 ## Sim kernel (`@arena/core/sim`)
 
@@ -94,3 +95,43 @@ w.step(input, (world, input) => { /* game systems */ });
 ### Replay (`replay.ts`)
 
 `runReplay({ make, script, ticks, renderHz })` returns `{ hash, ticks, game }`. It runs `ticks` fixed steps through a `FixedLoop` driven at `renderHz`, feeding `script(i)` on tick i. It's the determinism check: the hash must not depend on `renderHz`. Every game should have a test that runs its world for 600 ticks at 60 Hz and 120 Hz.
+
+## Platform (`@arena/core/platform`)
+
+### Loop driver
+`runRafLoop(loop, render(alpha, frameDelta))` returns `stop()`. It drives a `FixedLoop` from requestAnimationFrame and restarts the clock when the tab becomes visible again.
+
+### Input
+- **`InputManager(opts?)`**: merges keyboard and mouse, gamepad (standard mapping) and touch.
+  - Call `poll()` exactly once per sim tick. It returns an `InputFrame` whose move vector is clamped to length 1.
+  - Options: `bindings` (a partial `Bindings`), `mouseTarget` (usually the canvas), `uiRoot`, `buttons` (`TouchButton[]`), `leftHanded`, `padDeadzone`.
+  - `setTouchMode('auto' | 'on' | 'off')`. Auto shows the touch overlay on coarse pointers or after the first touch.
+  - Also: `setLeftHanded(on)`, `holdTicks(action)` (for tap versus hold), `lastDevice`, `touch` (the `TouchControls`), and `dispose()`.
+- **`DEFAULT_BINDINGS`**:
+  - Keyboard: J or Space strike, K or F guard, L or Shift dash, I or Q time, Esc or P pause, WASD or arrows to move.
+  - Mouse: left strike, right guard.
+  - Pad: X or RB strike, LB or B guard, A dash, Y time, Start pause.
+- **`TouchControls`**: a floating drag-follow stick on the left 46%, four buttons (diameters 92, 72, 68 and 60 px), and a 48 px pause button, all inside `env(safe-area-inset-*)`.
+  - `setMeter(action, 0..1)` draws a radial ring, for example the time meter.
+  - Also: `setDisabled`, `setLeftHanded` (mirrors the layout), `setVisible`, and `visible`.
+  - `DEFAULT_TOUCH_BUTTONS` holds the labels and glyphs; games pass their own.
+- **`ActionEdges`**: the DOM-free core of the above. `down(a, source)` and `up(a, source)` take a source key so presses are counted per device. `frame()` returns held, pressed and released edges; a tap shorter than one tick still shows as pressed. Also `clear(source?)` and `holdTicks(a)`.
+
+### Audio
+- **`AudioEngine` interface** (`state`, `unlock`, `setVolumes`, `setMusicRate`, `setSoundInSilentMode`, `dispose`) and `NullAudio`.
+- **`SynthAudio({ createContext?, nav? })`**: code-generated audio.
+  - `unlockOnFirstGesture()` installs listeners. `unlock()` creates the context once, then resumes it when it's `suspended` or iOS `interrupted`. `state` is `'locked' | 'running' | 'suspended'`.
+  - `play(voices, pitch?)` plays on the SFX bus. `playMusic(steps, bpm)` and `stopMusic()` use the music bus; `setMusicRate` slows music (for example under time power).
+  - It suspends while the tab is hidden. `setSoundInSilentMode(true)` sets `navigator.audioSession.type = 'playback'` and turning it off restores the previous type.
+- **`Voice`, `MusicStep`, `midiHz`**, and `SFX`: a shared palette with `swing`, `hit`, `heavy`, `deflect`, `block`, `dash`, `hurt`, `coin`, `level`, `boom`, `break`, `warn`, `slow`, `buy`, `deny` and `ui`.
+
+### Save
+- **`createMigrator<T>({ version, defaults, steps, validate? })`** returns `migrate(raw) → T`.
+  - It upgrades step by step (`steps[n]` turns n into n+1; version 0 means there's no `saveVersion`).
+  - It deep-fills missing or wrongly typed keys from the defaults. A `null` default marks an optional object.
+  - It then validates, and throws `SaveError` on anything it can't read.
+- **`createCodec(prefix, migrate)`** returns `{ encode, decode }` for export codes of the form `<prefix>.<base64 JSON>.<crc32>`. It rejects tampering, truncation, a wrong prefix and garbage.
+- **`SaveStore<T>`** (`load`, `save`, `clear`) has two implementations: `IdbSaveStore(dbName, migrate, key?)` and `MemorySaveStore`. `createSaveStore(dbName, migrate)` uses IndexedDB when available and falls back to memory. Also exported: `crc32`.
+
+### PWA
+`setupUpdateToast({ register, canShowNow, parent?, recheckEvent?, text? })`. Pass `registerSW` from `virtual:pwa-register`; core never imports the virtual module. The toast reads "Update available · Reload · Later" and appears only when `canShowNow()` is true. It re-checks on the `'arena:menu'` window event. Use vite-plugin-pwa with `registerType: 'prompt'`.
