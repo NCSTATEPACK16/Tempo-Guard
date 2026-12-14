@@ -8,7 +8,7 @@ test('the combat placeholder runs: strikes kill dummies, telegraphs draw, no con
   });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
-  await page.waitForFunction(() => window.__duel?.ready === true);
+  await page.waitForFunction(() => window.__duel?.ready() === true);
   // Walk toward the dummy and keep striking.
   await page.keyboard.down('KeyW');
   await page.waitForTimeout(400);

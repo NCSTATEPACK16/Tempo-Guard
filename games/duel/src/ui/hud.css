@@ -1,0 +1,41 @@
+:root {
+  --sl: env(safe-area-inset-left, 0px);
+  --sr: env(safe-area-inset-right, 0px);
+  --st: env(safe-area-inset-top, 0px);
+  --sb: env(safe-area-inset-bottom, 0px);
+  --ink: #fff7e6;
+  --brass: #f2c14e;
+  --hp: #e0453a;
+  --posture: #ffd84a;
+  --time: #ff9ec4;
+}
+html, body { margin: 0; height: 100%; background: #2a1638; overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+canvas { display: block; position: fixed; inset: 0; width: 100vw; height: 100dvh; touch-action: none; }
+.cd-hud { position: fixed; top: calc(var(--st) + 10px); left: calc(var(--sl) + 12px); right: calc(var(--sr) + 70px); display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; color: var(--ink); font: 600 13px/1.2 system-ui, sans-serif; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); z-index: 10; }
+.cd-vitals { width: min(32vw, 280px); display: flex; flex-direction: column; gap: 4px; }
+.cd-bar { position: relative; height: 12px; border-radius: 7px; background: rgba(20, 8, 24, 0.6); border: 1px solid rgba(255, 240, 210, 0.3); overflow: hidden; }
+.cd-bar > i { position: absolute; inset: 0; transform-origin: left; background: var(--c); transition: transform 80ms linear; }
+.cd-bar.hp { --c: linear-gradient(90deg, #a51f24, var(--hp)); height: 14px; }
+.cd-bar.posture { --c: var(--posture); height: 7px; }
+.cd-bar.posture > i { transform-origin: center; }
+.cd-bar.posture.hot { --c: #ff6a3a; }
+.cd-bar.time { --c: linear-gradient(90deg, #c45a8a, var(--time)); height: 6px; }
+.cd-bar.time.full { box-shadow: 0 0 8px var(--time); }
+.cd-hour { text-align: center; flex: 1; }
+.cd-hour b { display: block; font: 700 20px/1 Georgia, 'Times New Roman', serif; letter-spacing: 0.08em; color: var(--brass); }
+.cd-hour small { opacity: 0.85; }
+.cd-cogs { font-size: 16px; }
+.cd-foebar { position: fixed; left: 0; top: 0; width: 56px; pointer-events: none; z-index: 5; }
+.cd-foebar .cd-bar { height: 5px; margin-top: 2px; }
+.cd-foebar .cd-bar.hp { height: 6px; }
+.cd-foebar.broken .cd-bar.posture { --c: #ff3a2a; }
+.cd-vignette { position: fixed; inset: 0; pointer-events: none; z-index: 4; background: radial-gradient(ellipse at center, transparent 60%, rgba(30, 8, 20, 0.45)); transition: background 300ms; }
+.cd-vignette.time { background: radial-gradient(ellipse at center, transparent 50%, rgba(255, 170, 200, 0.32)); }
+.cd-vignette.low { background: radial-gradient(ellipse at center, transparent 55%, rgba(200, 0, 0, 0.35)); }
+.cd-banner { position: fixed; left: 50%; top: 32%; transform: translate(-50%, -50%); color: var(--brass); font: 700 clamp(26px, 6vw, 48px)/1 Georgia, 'Times New Roman', serif; letter-spacing: 0.1em; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6); pointer-events: none; z-index: 12; animation: cd-banner 1.6s ease-out forwards; text-align: center; }
+.cd-banner small { display: block; font: 600 15px system-ui, sans-serif; color: var(--ink); letter-spacing: 0.04em; margin-top: 6px; }
+@keyframes cd-banner { 0% { opacity: 0; transform: translate(-50%, -40%) scale(0.9); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+.cd-help { position: fixed; bottom: calc(var(--sb) + 10px); left: 50%; transform: translateX(-50%); color: var(--ink); font: 500 12px system-ui, sans-serif; opacity: 0.75; pointer-events: none; z-index: 6; white-space: nowrap; }
+.cd-paused { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(20, 8, 24, 0.55); color: var(--brass); font: 700 32px Georgia, serif; letter-spacing: 0.1em; z-index: 30; }
+@media (prefers-reduced-motion: reduce) { .cd-banner { animation-duration: 0.01s; animation-fill-mode: none; opacity: 1; } .cd-bar > i { transition: none; } }
+@media (max-height: 430px) { .cd-hour b { font-size: 17px; } .cd-vitals { width: min(30vw, 220px); } }

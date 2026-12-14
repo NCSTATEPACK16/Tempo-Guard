@@ -4,7 +4,7 @@ test.describe('touch controls (phone)', () => {
   test.beforeEach(async ({ page }, info) => {
     test.skip(info.project.name !== 'phone', 'touch layout runs on the phone project');
     await page.goto('/');
-    await page.waitForFunction(() => window.__duel?.ready === true);
+    await page.waitForFunction(() => window.__duel?.ready() === true);
     await page.touchscreen.tap(200, 200);
     await page.waitForFunction(() => window.__duel?.touchVisible() === true);
   });

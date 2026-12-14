@@ -16,6 +16,10 @@ export interface CombatOptions {
   /** Keeps a body inside the arena. Default: a circle of tuning.arena.radius. */
   bounds?: (x: number, z: number, radius: number) => [number, number];
   inputBufferTicks?: number;
+  /** Runs inside each unfrozen tick before the combat systems (game AI, hazards). Since 0.1.1. */
+  beforeTick?: () => void;
+  /** Runs inside each unfrozen tick after the combat systems. Since 0.1.1. */
+  afterTick?: () => void;
 }
 
 export interface FoeSpec {
@@ -92,8 +96,12 @@ export class Combat {
   private readonly attacks: Record<string, FoeAttackDef>;
   private readonly bounds: (x: number, z: number, radius: number) => [number, number];
   private input: InputFrame | null = null;
+  private readonly beforeTick: (() => void) | undefined;
+  private readonly afterTick: (() => void) | undefined;
 
   constructor(opts: CombatOptions) {
+    this.beforeTick = opts.beforeTick;
+    this.afterTick = opts.afterTick;
     this.tuning = opts.tuning ? mergeTuning(COMBAT_TUNING, opts.tuning) : COMBAT_TUNING;
     this.world = new World<CombatEntity, CombatEvent>(opts.seed, { inputBufferTicks: opts.inputBufferTicks });
     this.combo = opts.combo ?? DEFAULT_COMBO;
@@ -289,10 +297,12 @@ export class Combat {
   step(input: InputFrame): void {
     this.world.step(input, () => {
       this.input = input;
+      this.beforeTick?.();
       this.updateTime();
       this.updateHero(input);
       for (const f of this.foes()) this.updateFoe(f);
       for (const p of this.projectiles()) this.updateProjectile(p);
+      this.afterTick?.();
       this.input = null;
     });
   }

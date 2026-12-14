@@ -9,7 +9,7 @@ test('boots a WebGL canvas with no console errors', async ({ page }) => {
 
   await page.goto('/');
   await expect(page.locator('canvas')).toBeVisible();
-  await page.waitForFunction(() => window.__duel?.ready === true);
+  await page.waitForFunction(() => window.__duel?.ready() === true);
   await page.waitForFunction(() => (window.__duel?.ticks() ?? 0) > 30);
   expect(errors).toEqual([]);
 });

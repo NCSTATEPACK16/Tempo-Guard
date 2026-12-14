@@ -8,6 +8,10 @@ export interface TouchButton {
   glyph: string;
   /** CSS colour for the button's ring. */
   color?: string;
+  /** Diameter in CSS px (default by order: 92, 72, 68, 60). Since 0.1.1. */
+  size?: number;
+  /** Centre offset (right, bottom) in px from the safe bottom-right corner (mirrored when left-handed). Since 0.1.1. */
+  at?: [number, number];
 }
 
 export interface TouchOptions {
@@ -103,7 +107,8 @@ export class TouchControls {
       el.dataset.action = b.action;
       el.setAttribute('role', 'button');
       el.setAttribute('aria-label', b.label);
-      const size = SIZES[i] ?? 60;
+      const size = b.size ?? SIZES[i] ?? 60;
+      el.dataset.at = JSON.stringify(b.at ?? SPOTS[i] ?? [0, 0]);
       el.style.width = el.style.height = `${size}px`;
       if (b.color) el.style.setProperty('--c', b.color);
       el.innerHTML = `<i class="m"></i><span class="g">${b.glyph}</span><span class="l">${b.label}</span>`;
@@ -124,9 +129,8 @@ export class TouchControls {
 
   private layout(): void {
     this.root.classList.toggle('lefty', this.leftHanded);
-    let i = 0;
     for (const el of this.btns.values()) {
-      const [dx, dy] = SPOTS[i++] ?? [0, 0];
+      const [dx, dy] = JSON.parse(el.dataset.at ?? '[0,0]') as [number, number];
       // translate(50%,50%) puts the button centre on its right/bottom anchor point.
       el.style.bottom = `calc(var(--sb) + ${dy}px)`;
       if (this.leftHanded) {

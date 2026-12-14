@@ -1,7 +1,7 @@
 {
   "name": "@arena/core",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Shared sim kernel and thin three.js/DOM helpers for Clockwork Duel and Neon Rift.",
   "exports": {

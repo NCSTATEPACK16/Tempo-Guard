@@ -191,3 +191,17 @@ describe('determinism', () => {
     expect(runReplay({ make, script, ticks: 600, renderHz: 120 }).hash).toBe(a.hash);
   });
 });
+
+describe('tick hooks (0.1.1)', () => {
+  it('beforeTick and afterTick run once per unfrozen tick, not during hit-stop', () => {
+    let before = 0;
+    let after = 0;
+    const c = new Combat({ seed: 1, beforeTick: () => before++, afterTick: () => after++ });
+    c.step(idle());
+    c.world.hitStop(3);
+    for (let i = 0; i < 3; i++) c.step(idle());
+    c.step(idle());
+    expect(before).toBe(2);
+    expect(after).toBe(2);
+  });
+});

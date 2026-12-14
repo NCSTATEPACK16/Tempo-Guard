@@ -2,7 +2,7 @@
 
 This is the contract that Clockwork Duel (`games/duel`) and Neon Rift (`games/rift`) code against.
 
-**Status: v0.1.0, frozen at tag `core-v0.1`.**
+**Status: v0.1.1. The API froze at tag `core-v0.1`, and since then only additive changes have landed (see the changelog).**
 - Additive changes, meaning new exports or optional fields, may land in either game's round PR. Note each one in ARENA_PROGRESS.md under `## Core changelog`.
 - A breaking change needs its own PR titled `core:`. That PR updates both games and passes both games' tests. Check `gh pr list` for overlapping core work first.
 
@@ -116,7 +116,7 @@ w.step(input, (world, input) => { /* game systems */ });
 - **`TouchControls`**: a floating drag-follow stick on the left 46%, four buttons (diameters 92, 72, 68 and 60 px), and a 48 px pause button, all inside `env(safe-area-inset-*)`.
   - `setMeter(action, 0..1)` draws a radial ring, for example the time meter.
   - Also: `setDisabled`, `setLeftHanded` (mirrors the layout), `setVisible`, and `visible`.
-  - `DEFAULT_TOUCH_BUTTONS` holds the labels and glyphs; games pass their own.
+  - `DEFAULT_TOUCH_BUTTONS` holds the labels and glyphs; games pass their own. Since 0.1.1, `TouchButton.size` (diameter) and `TouchButton.at` (centre offset from the safe bottom-right corner, mirrored for left-handed play) set the layout.
 - **`ActionEdges`**: the DOM-free core of the above. `down(a, source)` and `up(a, source)` take a source key so presses are counted per device. `frame()` returns held, pressed and released edges; a tap shorter than one tick still shows as pressed. Also `clear(source?)` and `holdTicks(a)`.
 
 ### Audio
@@ -142,7 +142,9 @@ w.step(input, (world, input) => { /* game systems */ });
 
 The shared verbs, posture and foe attack lifecycle. Games supply content (`ComboDef`, `FoeAttackDef` tables), tuning overrides and foe AI.
 
-### `new Combat({ seed, tuning?, combo?, attacks?, bounds?, inputBufferTicks? })`
+### `new Combat({ seed, tuning?, combo?, attacks?, bounds?, inputBufferTicks?, beforeTick?, afterTick? })`
+
+`beforeTick` and `afterTick` (added in 0.1.1) run inside each unfrozen tick, before and after the combat systems. Use them for game AI and hazards, so those freeze during hit-stop too.
 
 - `world`: the `World<CombatEntity, CombatEvent>`. Games read `world.drainEvents()` for VFX and audio.
 - `hero`: the `Hero` entity. `tuning` holds `COMBAT_TUNING` merged with the overrides. `combo` is the active moveset; swap it to change Mainspring.

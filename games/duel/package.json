@@ -15,7 +15,7 @@
     "icons": "node scripts/gen-icons.mjs"
   },
   "dependencies": {
-    "@arena/core": "0.1.0",
+    "@arena/core": "0.1.1",
     "three": "0.187.0"
   }
 }

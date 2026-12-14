@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
-  await page.waitForFunction(() => window.__duel?.ready === true);
+  await page.waitForFunction(() => window.__duel?.ready() === true);
 });
 
 test('keyboard maps to semantic actions and move', async ({ page }, info) => {
