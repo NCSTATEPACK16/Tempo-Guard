@@ -71,6 +71,21 @@ export const COMBAT_TUNING = {
     cone: 0.2,
   },
   arena: { radius: 12 },
+  ai: {
+    /** Foes that may be winding up or attacking at once (research: read every attack). */
+    attackTokens: 2,
+  },
+  projectile: {
+    radius: 0.25,
+    speed: 12,
+    life: 3,
+    /** Spawn distance beyond the shooter's radius. */
+    muzzle: 0.3,
+    reflectSpeedMult: 1.5,
+    /** Posture a reflected bolt deals to the foe it hits. */
+    reflectPosture: 50,
+    reflectDmgMult: 1,
+  },
 };
 
 export type CombatTuning = typeof COMBAT_TUNING;

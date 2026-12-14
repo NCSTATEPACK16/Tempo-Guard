@@ -136,9 +136,47 @@ export interface Foe extends Entity {
   baseTimeScale: number;
   /** Damage multiplier for this foe's attacks. */
   dmgMult: number;
+  /** Holds one of the limited attack tokens (windup through recover, including chains). */
+  hasToken: boolean;
 }
 
-export type CombatEntity = Hero | Foe;
+export type Faction = 'hero' | 'foe';
+
+export interface Projectile extends Entity {
+  kind: 'projectile';
+  faction: Faction;
+  vx: number;
+  vz: number;
+  dmg: number;
+  posture: number;
+  /** Seconds left (scaled by timeScale). */
+  life: number;
+  /** Foe id that fired it (0 = none). Reflections aim back at it. */
+  source: number;
+  /** Set after it passes through a dodging hero, so it cannot hit twice. */
+  passedHero: boolean;
+  /** Reflected by the hero at least once. */
+  reflected: boolean;
+}
+
+export type CombatEntity = Hero | Foe | Projectile;
+
+/** What the renderer draws for a foe winding up. Progress fills 0 → 1 as the windup completes. */
+export interface Telegraph {
+  foe: number;
+  attack: string;
+  shape: TelegraphShape;
+  x: number;
+  z: number;
+  facing: number;
+  range: number;
+  /** Cosine of the half-arc for sectors. */
+  arc: number;
+  /** Width for lines. */
+  width: number;
+  progress: number;
+  unblockable: boolean;
+}
 
 export type CombatEvent =
   | { type: 'swing'; combo: number; heavy: boolean }
@@ -160,5 +198,9 @@ export type CombatEvent =
   | { type: 'kill'; foe: number; deathblow: boolean; foeType: string; x: number; z: number }
   | { type: 'foeWindup'; foe: number; attack: string; unblockable: boolean }
   | { type: 'foeStrike'; foe: number; attack: string }
+  | { type: 'foeFire'; foe: number; shots: number }
+  | { type: 'reflect'; projectile: number; x: number; z: number }
+  | { type: 'projectileCut'; projectile: number; x: number; z: number }
+  | { type: 'projectileHit'; projectile: number; foe: number; x: number; z: number }
   | { type: 'timeStart' }
   | { type: 'timeEnd' };

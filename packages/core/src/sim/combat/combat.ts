@@ -5,7 +5,7 @@ import type { InputFrame } from '../input';
 import type { Hasher } from '../hash';
 import { damp, inArc } from './geometry';
 import { COMBAT_TUNING, DEFAULT_COMBO, type CombatTuning } from './tuning';
-import type { CombatEntity, CombatEvent, ComboDef, Foe, FoeAttackDef, Hero, StrikeDef } from './types';
+import type { CombatEntity, CombatEvent, ComboDef, Faction, Foe, FoeAttackDef, Hero, Projectile, StrikeDef, Telegraph } from './types';
 
 export interface CombatOptions {
   seed: number;
@@ -52,6 +52,27 @@ export interface IncomingHit {
   fromZ: number;
   /** Attacking foe id, or 0. */
   source: number;
+  /** A projectile: a deflect reflects it instead of recoiling the shooter. */
+  projectile?: boolean;
+}
+
+export interface ProjectileSpec {
+  faction: Faction;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  dmg: number;
+  posture: number;
+  life?: number;
+  radius?: number;
+  source: number;
+}
+
+/** Item-driven rule switches (sim-safe booleans the game sets from the build). */
+export interface CombatFlags {
+  /** A plain block also reflects projectiles. */
+  blockReflects: boolean;
 }
 
 export type HitResult = 'deflect' | 'block' | 'dodge' | 'hit';
@@ -67,6 +88,7 @@ export class Combat {
   readonly hero: Hero;
   combo: ComboDef;
   readonly assist: CombatAssist;
+  readonly flags: CombatFlags = { blockReflects: false };
   private readonly attacks: Record<string, FoeAttackDef>;
   private readonly bounds: (x: number, z: number, radius: number) => [number, number];
   private input: InputFrame | null = null;
@@ -124,6 +146,10 @@ export class Combat {
     return this.world.entities.filter((e): e is Foe => e.kind === 'foe');
   }
 
+  projectiles(): Projectile[] {
+    return this.world.entities.filter((e): e is Projectile => e.kind === 'projectile');
+  }
+
   foeById(id: number): Foe | undefined {
     const e = this.world.byId(id);
     return e && e.kind === 'foe' ? e : undefined;
@@ -151,6 +177,53 @@ export class Combat {
       }
     }
     return best;
+  }
+
+  /** The foe a strike would lock onto right now (for the aim highlight). */
+  aimTarget(): Foe | null {
+    const h = this.hero;
+    const r = this.tuning.aim.range;
+    return this.nearestFoe(r, (f) => inArc(h.x, h.z, h.facing, f.x, f.z, r + f.radius, this.assist.aimCone));
+  }
+
+  /** Telegraphs for every foe winding up. */
+  telegraphs(): Telegraph[] {
+    const out: Telegraph[] = [];
+    for (const f of this.foes()) {
+      const a = f.attack;
+      if (f.state !== 'windup' || !a) continue;
+      const total = a.windup * f.windupMult;
+      const shape = a.telegraph ?? (a.arc <= -1 ? 'circle' : 'sector');
+      out.push({
+        foe: f.id,
+        attack: a.id,
+        shape,
+        x: f.x,
+        z: f.z,
+        facing: f.facing,
+        range: a.range,
+        arc: a.arc,
+        width: a.width ?? (shape === 'line' ? 0.6 : 0),
+        progress: total > 0 ? Math.min(1, Math.max(0, 1 - f.t / total)) : 1,
+        unblockable: !!a.unblockable,
+      });
+    }
+    return out;
+  }
+
+  /** Foes currently holding an attack token. */
+  tokensInUse(): number {
+    let n = 0;
+    for (const f of this.foes()) if (f.hasToken) n++;
+    return n;
+  }
+
+  /** Start an attack only if a token is free (or the foe already holds one). */
+  tryFoeAttack(f: Foe, a: FoeAttackDef): boolean {
+    if (f.state !== 'idle' && f.state !== 'guard') return false;
+    if (!f.hasToken && this.tokensInUse() >= this.tuning.ai.attackTokens) return false;
+    this.startFoeAttack(f, a);
+    return true;
   }
 
   // ------------------------------------------------------------------ spawning
@@ -184,7 +257,29 @@ export class Combat {
       windupMult: s.windupMult ?? 1,
       baseTimeScale: s.baseTimeScale ?? 1,
       dmgMult: s.dmgMult ?? 1,
+      hasToken: false,
       timeScale: (s.baseTimeScale ?? 1) * (this.timeActive ? this.tuning.time.foeTimeScale : 1),
+    });
+  }
+
+  spawnProjectile(s: ProjectileSpec): Projectile {
+    const P = this.tuning.projectile;
+    return this.world.spawn<Projectile>({
+      kind: 'projectile',
+      faction: s.faction,
+      x: s.x,
+      z: s.z,
+      vx: s.vx,
+      vz: s.vz,
+      facing: Math.atan2(s.vx, s.vz),
+      radius: s.radius ?? P.radius,
+      dmg: s.dmg,
+      posture: s.posture,
+      life: s.life ?? P.life,
+      source: s.source,
+      passedHero: false,
+      reflected: false,
+      timeScale: s.faction === 'foe' && this.timeActive ? this.tuning.time.foeTimeScale : 1,
     });
   }
 
@@ -197,6 +292,7 @@ export class Combat {
       this.updateTime();
       this.updateHero(input);
       for (const f of this.foes()) this.updateFoe(f);
+      for (const p of this.projectiles()) this.updateProjectile(p);
       this.input = null;
     });
   }
@@ -215,6 +311,7 @@ export class Combat {
   private applyTimeScales(): void {
     const s = this.timeActive ? this.tuning.time.foeTimeScale : 1;
     for (const f of this.foes()) f.timeScale = f.baseTimeScale * s;
+    for (const p of this.projectiles()) p.timeScale = p.faction === 'foe' ? s : 1;
     this.hero.timeScale = 1; // time power never slows the hero
   }
 
@@ -410,6 +507,12 @@ export class Combat {
 
   private strikeHits(s: StrikeDef): void {
     const h = this.hero;
+    for (const p of this.projectiles()) {
+      if (p.faction !== 'foe' || p.dead) continue;
+      if (!inArc(h.x, h.z, h.facing, p.x, p.z, s.range + p.radius, s.arc)) continue;
+      p.dead = true;
+      this.world.emit({ type: 'projectileCut', projectile: p.id, x: p.x, z: p.z });
+    }
     for (const f of this.foes()) {
       if (f.state === 'dead' || h.hitIds.includes(f.id)) continue;
       if (!inArc(h.x, h.z, h.facing, f.x, f.z, s.range + f.radius, s.arc)) continue;
@@ -462,7 +565,7 @@ export class Combat {
       this.addTimeMeter(T.time.gain.deflect);
       w.hitStop(T.hitStop.deflect);
       w.emit({ type: 'deflect', foe: hit.source, x: (h.x + hit.fromX) / 2, z: (h.z + hit.fromZ) / 2 });
-      const src = this.foeById(hit.source);
+      const src = hit.projectile ? undefined : this.foeById(hit.source);
       if (src && src.state !== 'dead') {
         this.addPosture(src, hit.posture * T.deflect.reflectPostureMult);
         src.vx += Math.sin(h.facing) * T.deflect.recoilSpeed;
@@ -520,6 +623,7 @@ export class Combat {
       f.state = 'broken';
       f.t = this.tuning.posture.foeBrokenSec;
       f.attack = null;
+      f.hasToken = false;
       this.world.hitStop(this.tuning.hitStop.break);
       this.world.emit({ type: 'break', foe: f.id });
     }
@@ -561,6 +665,7 @@ export class Combat {
     f.state = 'stun';
     f.t = sec;
     f.attack = null;
+    f.hasToken = false;
   }
 
   /** Kill a foe, or spend one of its phases. */
@@ -572,11 +677,13 @@ export class Combat {
       f.state = 'recover';
       f.t = 1.2;
       f.attack = null;
+      f.hasToken = false;
       this.world.emit({ type: 'phase', foe: f.id, phasesLeft: f.phases });
       return;
     }
     f.state = 'dead';
     f.dead = true;
+    f.hasToken = false;
     this.world.emit({ type: 'kill', foe: f.id, deathblow, foeType: f.type, x: f.x, z: f.z });
   }
 
@@ -587,6 +694,7 @@ export class Combat {
     f.state = 'windup';
     f.t = a.windup * f.windupMult;
     f.attackLanded = false;
+    f.hasToken = true;
     this.world.emit({ type: 'foeWindup', foe: f.id, attack: a.id, unblockable: !!a.unblockable });
   }
 
@@ -621,7 +729,8 @@ export class Combat {
             f.vz = Math.cos(f.facing) * reach;
           }
           this.world.emit({ type: 'foeStrike', foe: f.id, attack: a.id });
-          this.foeMeleeCheck(f, a);
+          if (a.shots) this.fireShots(f, a);
+          else this.foeMeleeCheck(f, a);
         }
         break;
       }
@@ -639,6 +748,7 @@ export class Combat {
           const nxt = f.attack?.next ? this.attacks[f.attack.next] : undefined;
           f.state = 'idle';
           f.attack = null;
+          f.hasToken = false;
           if (nxt) this.startFoeAttack(f, nxt);
         }
         break;
@@ -672,6 +782,88 @@ export class Combat {
     [f.x, f.z] = this.bounds(f.x, f.z, f.radius);
   }
 
+  private fireShots(f: Foe, a: FoeAttackDef): void {
+    const P = this.tuning.projectile;
+    const n = a.shots ?? 1;
+    const spread = a.spread ?? 0;
+    const full = spread >= Math.PI * 2 - 1e-6;
+    const speed = a.projectileSpeed ?? P.speed;
+    for (let i = 0; i < n; i++) {
+      const off = n > 1 ? spread * (i / (n - 1) - 0.5) * (full ? 1 - 1 / n : 1) : 0;
+      const ang = f.facing + off;
+      const sx = Math.sin(ang);
+      const sz = Math.cos(ang);
+      const muzzle = f.radius + P.muzzle;
+      this.spawnProjectile({ faction: 'foe', x: f.x + sx * muzzle, z: f.z + sz * muzzle, vx: sx * speed, vz: sz * speed, dmg: a.dmg * f.dmgMult, posture: a.posture, source: f.id });
+    }
+    this.world.emit({ type: 'foeFire', foe: f.id, shots: n });
+  }
+
+  private reflect(p: Projectile): void {
+    const P = this.tuning.projectile;
+    const h = this.hero;
+    const speed = Math.hypot(p.vx, p.vz) * P.reflectSpeedMult;
+    const src = this.foeById(p.source);
+    let dx = -p.vx;
+    let dz = -p.vz;
+    if (src && src.state !== 'dead') {
+      dx = src.x - p.x;
+      dz = src.z - p.z;
+    } else {
+      const t = this.aimTarget();
+      if (t) {
+        dx = t.x - p.x;
+        dz = t.z - p.z;
+      }
+    }
+    const d = Math.hypot(dx, dz) || 1;
+    p.faction = 'hero';
+    p.reflected = true;
+    p.vx = (dx / d) * speed;
+    p.vz = (dz / d) * speed;
+    p.facing = Math.atan2(p.vx, p.vz);
+    p.dmg *= P.reflectDmgMult;
+    p.posture = P.reflectPosture;
+    p.life = P.life;
+    p.timeScale = 1;
+    // Step it clear of the hero so it cannot collide again this tick.
+    p.x = h.x + (p.vx / speed) * (h.radius + p.radius + 0.05);
+    p.z = h.z + (p.vz / speed) * (h.radius + p.radius + 0.05);
+    this.world.emit({ type: 'reflect', projectile: p.id, x: p.x, z: p.z });
+  }
+
+  private updateProjectile(p: Projectile): void {
+    if (p.dead) return;
+    const dt = this.world.dt(p);
+    p.life -= dt;
+    p.x += p.vx * dt;
+    p.z += p.vz * dt;
+    const lim = this.tuning.arena.radius + 2;
+    if (p.life <= 0 || Math.hypot(p.x, p.z) > lim) {
+      p.dead = true;
+      return;
+    }
+    const h = this.hero;
+    if (p.faction === 'foe') {
+      if (p.passedHero || Math.hypot(p.x - h.x, p.z - h.z) > p.radius + h.radius) return;
+      const r = this.resolveIncoming({ dmg: p.dmg, posture: p.posture, fromX: p.x - p.vx * 0.05, fromZ: p.z - p.vz * 0.05, source: p.source, projectile: true });
+      if (r === 'deflect' || (r === 'block' && this.flags.blockReflects)) this.reflect(p);
+      else if (r === 'dodge') p.passedHero = true;
+      else p.dead = true;
+      return;
+    }
+    for (const f of this.foes()) {
+      if (f.state === 'dead' || Math.hypot(p.x - f.x, p.z - f.z) > p.radius + f.radius) continue;
+      p.dead = true;
+      this.world.emit({ type: 'projectileHit', projectile: p.id, foe: f.id, x: p.x, z: p.z });
+      f.hp -= p.dmg;
+      this.world.emit({ type: 'hit', foe: f.id, dmg: p.dmg, posture: p.posture, heavy: false, x: f.x, z: f.z });
+      this.addPosture(f, p.posture);
+      if (f.hp <= 0) this.killFoe(f, false);
+      return;
+    }
+  }
+
   private foeMeleeCheck(f: Foe, a: FoeAttackDef): void {
     if (f.attackLanded || a.shots) return;
     const h = this.hero;
@@ -692,7 +884,8 @@ export class Combat {
       const h = this.hero;
       x.add(h.hp).add(h.posture).add(h.state).add(h.stateTicks).add(h.combo).add(h.deflectTicks).add(h.guardSpam);
       x.add(h.dashCooldown).add(h.iframeTicks).add(h.invulnTicks).add(h.time.meter).add(h.time.activeTicks).add(h.vx).add(h.vz);
-      for (const f of this.foes()) x.add(f.hp).add(f.posture).add(f.state).add(f.t).add(f.vx).add(f.vz).add(f.attack?.id ?? '');
+      for (const f of this.foes()) x.add(f.hp).add(f.posture).add(f.state).add(f.t).add(f.vx).add(f.vz).add(f.attack?.id ?? '').add(f.hasToken);
+      for (const p of this.projectiles()) x.add(p.faction).add(p.vx).add(p.vz).add(p.life).add(p.dmg).add(p.passedHero);
       extra?.(x);
     });
   }

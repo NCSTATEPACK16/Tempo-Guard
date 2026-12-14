@@ -10,7 +10,7 @@ Owned by the Duel session until tag `core-v0.1`. Round 1 (branch `duel/round-1`)
 - [x] 2. Core sim kernel: fixed loop, rng, replay hash, math, entity/timeScale/hit-stop world
 - [x] 3. Core platform: semantic input, audio, IndexedDB save + migrate, PWA toast, per-game netlify.toml
 - [x] 4. Verbs, posture, deflect, dash i-frames, time power, hit-stop
-- [ ] 5. Telegraphs, attack-token cap, auto-aim, projectiles with reflection
+- [x] 5. Telegraphs, attack-token cap, auto-aim, projectiles with reflection
 - [ ] 6. Render bridge + CORE_API.md, then tag `core-v0.1`
 
 **Milestone flags for Neon Rift:**
@@ -31,10 +31,15 @@ Owned by the Duel session until tag `core-v0.1`. Round 1 (branch `duel/round-1`)
   - Time power: meter, per-entity foe `timeScale`, hero unaffected.
   - Posture on both sides, Break into Deathblow, multi-phase foes, foe attack lifecycle, hit-stop.
   - Numbers are ported from the Duel prototype. 22 acceptance tests, including a 600-tick duel replay at 60 and 120 Hz.
+- Slice 5:
+  - Telegraph data with circle, sector and line shapes, a progress fill and an unblockable flag.
+  - An attack-token cap: 2 foes at once by default, with chains keeping their token.
+  - Soft-lock auto-aim with an assist cone and `aimTarget()`.
+  - Projectiles: fired by `shots` attacks, reflected on deflect (Mirror Buckler flag for blocks), cut by strikes, dodged by i-frames, and slowed by time power. 18 tests, including a 600-tick bolt duel replay.
 
 **In-flight:** round 1 on `duel/round-1` (no PR until slices 1–6 are done).
 
-**Next:** slice 5: telegraphs, the attack-token cap, auto-aim, and projectiles with reflection.
+**Next:** slice 6, the render bridge and CORE_API.md. Then open the round 1 PR and tag `core-v0.1` once it merges.
 
 - [ ] 7. Arena + hero, camera, HUD, touch layout
 - [ ] 8. Wave director, Hours 1–4, Pendulum Warden
@@ -72,3 +77,4 @@ Owned by the Neon Rift session.
 - slice 2: sim kernel (`tuning`, `FixedLoop`, `Rng`, `Hasher`, math, input, `World`, `runReplay`). See CORE_API.md.
 - slice 3: `@arena/core/platform` (input, audio, save, PWA toast, `runRafLoop`). See CORE_API.md.
 - slice 4: `Combat` kernel, `COMBAT_TUNING`, `DEFAULT_COMBO`, combat types and events. `World.spawn` is now generic (`spawn<S extends E>`). See CORE_API.md.
+- slice 5: `Projectile` entity, `telegraphs()`, `tryFoeAttack` and `tokensInUse()`, `aimTarget()`, `spawnProjectile`, `flags.blockReflects`, and the `foeFire`, `reflect`, `projectileCut` and `projectileHit` events.

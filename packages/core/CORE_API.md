@@ -186,3 +186,26 @@ The shared verbs, posture and foe attack lifecycle. Games supply content (`Combo
 
 ### Events (`CombatEvent`)
 `swing`, `charged`, `hit`, `foeGuarded`, `deflect`, `block`, `guardBroken`, `dodge`, `heroHurt`, `heroDeath`, `guardPress`, `dash`, `break`, `deathblowStart`, `deathblow`, `phase`, `kill`, `foeWindup`, `foeStrike`, `timeStart`, `timeEnd`.
+
+### Telegraphs, tokens, aim and projectiles (slice 5)
+
+- **`telegraphs(): Telegraph[]`** returns one entry per foe in windup: `{ foe, attack, shape, x, z, facing, range, arc, width, progress, unblockable }`.
+  - `shape` comes from `FoeAttackDef.telegraph`. The default is `'circle'` when `arc` is -1 and `'sector'` otherwise; `'line'` uses `width`, which defaults to 0.6.
+  - `progress` fills from 0 to 1 over the windup.
+  - When `unblockable` is true, draw the telegraph red.
+- **Attack tokens** (`tuning.ai.attackTokens`, default 2): `tryFoeAttack(foe, def)` starts an attack only while a token is free and returns whether it started.
+  - A foe holds its token from windup through recover, including chained `next` attacks.
+  - A Break, stun, phase change or death releases the token. `tokensInUse()` reports the count.
+  - `startFoeAttack` always starts the attack and takes a token; it's meant for scripted bosses and tests.
+- **Auto-aim:** strikes soft-lock onto the nearest foe within `tuning.aim.range` inside `assist.aimCone`. A cone of -1 is full-circle, which is right for touch. `aimTarget()` returns that foe for the render highlight.
+- **Projectiles:** a `Projectile` entity (`kind: 'projectile'`) with `faction`, `vx`, `vz`, `dmg`, `posture`, `life` (scaled seconds), `source`, `passedHero` and `reflected`.
+  - A `FoeAttackDef` with `shots` fires at the start of its active phase. `spread` fans the shots; a spread of 2π gives an even ring. `projectileSpeed` defaults to `tuning.projectile.speed` (12).
+  - Use `spawnProjectile(ProjectileSpec)` for hazards and items, and `projectiles()` to list them.
+  - When a foe bolt reaches the hero, it goes through `resolveIncoming` with `projectile: true`:
+    - A **deflect reflects** it. It turns hero-faction, aims back at its shooter (or the aim target), speeds up ×1.5, and deals `reflectPosture` (50) on impact.
+    - A **block** destroys it, unless `flags.blockReflects` is on (Mirror Buckler), in which case it reflects.
+    - A **dodge** lets it pass through. A **hit** destroys it.
+  - A strike in its active window cuts foe bolts inside its arc.
+  - Time power slows foe projectiles (their `timeScale`); reflected ones run at 1.
+- **New events:** `foeFire`, `reflect`, `projectileCut`, `projectileHit`.
+- **Tuning:** `ai.attackTokens`, and `projectile.{radius, speed, life, muzzle, reflectSpeedMult, reflectPosture, reflectDmgMult}`.
