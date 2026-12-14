@@ -1,0 +1,21 @@
+{
+  "name": "@arena/rift",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Neon Rift: synthwave horde survival in a collapsing light-city.",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc -p tsconfig.json && vite build",
+    "preview": "vite preview --host",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "perf:gpu": "RIFT_GPU=1 RIFT_PERF_STRICT=1 playwright test swarm-perf --project phone"
+  },
+  "dependencies": {
+    "@arena/core": "0.1.0",
+    "three": "0.187.0"
+  }
+}
