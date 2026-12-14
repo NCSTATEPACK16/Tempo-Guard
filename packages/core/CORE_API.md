@@ -2,17 +2,19 @@
 
 This is the contract that Clockwork Duel (`games/duel`) and Neon Rift (`games/rift`) code against.
 
-**Status: pre-v0.1, unstable.** The API freezes when tag `core-v0.1` is pushed. After that, a breaking change needs its own `core:` PR that updates both games.
+**Status: v0.1.0, frozen at tag `core-v0.1`.**
+- Additive changes, meaning new exports or optional fields, may land in either game's round PR. Note each one in ARENA_PROGRESS.md under `## Core changelog`.
+- A breaking change needs its own PR titled `core:`. That PR updates both games and passes both games' tests. Check `gh pr list` for overlapping core work first.
 
 ## Entry points
 
 | Import | Contents | Rules |
 |---|---|---|
-| `@arena/core` | Everything below, plus `CORE_VERSION` | |
+| `@arena/core` | Sim and platform, plus `CORE_VERSION` (`'0.1.0'`) | |
 | `@arena/core/sim` | Pure sim kernel | No DOM, no three.js, no `Math.random` (ESLint-enforced in `src/sim/`) |
 | `@arena/core/platform` | Browser layer: input devices, audio, save, PWA toast, rAF driver | May touch the DOM. Never import it from sim code. |
+| `@arena/core/render` | three.js helpers: interpolation, dispose tracking, toon and outline, rig baking, particles, trails, shake, telegraph decals | Reads sim state and never writes it. It isn't re-exported from `@arena/core`, so sim-only code never loads three.js. |
 
-A later slice adds `@arena/core/render` (three.js helpers).
 
 ## Sim kernel (`@arena/core/sim`)
 
@@ -209,3 +211,25 @@ The shared verbs, posture and foe attack lifecycle. Games supply content (`Combo
   - Time power slows foe projectiles (their `timeScale`); reflected ones run at 1.
 - **New events:** `foeFire`, `reflect`, `projectileCut`, `projectileHit`.
 - **Tuning:** `ai.attackTokens`, and `projectile.{radius, speed, life, muzzle, reflectSpeedMult, reflectPosture, reflectDmgMult}`.
+
+## Render bridge (`@arena/core/render`)
+
+- **Interpolation:** `interpolate(e, alpha)` returns `{ x, z, facing }`, and `syncObject(obj, e, alpha)` writes the result into an `Object3D`, with facing going to `rotation.y`. Use `alpha` from `FixedLoop.advance` or `runRafLoop`.
+- **Dispose:**
+  - `disposeObject(root)` frees every geometry, material and material texture under `root` and detaches it.
+  - `DisposeTracker` covers a whole level: `track(resource)`, `trackObject(tree)`, `disposeObjectNow(tree)`, `disposeAll()`, and `size`. Every geometry, material and texture a level creates should go through one, so a reload frees everything.
+- **Toon look:**
+  - `toonRamp(steps)` builds an N-band `DataTexture` with nearest filtering.
+  - `toonMaterial({ ramp, color?, vertexColors?, emissive? })`.
+  - `outlineMaterial(color?, width?)` is an inverted-hull ink outline (back faces pushed out along normals).
+  - `addOutlines(root, mat)` adds an outline twin to each mesh, costing one extra draw per mesh.
+- **Rigs:**
+  - `bakeRig(src, key, { body, glow, tint?, outline?, skip?, glowNames?, shadows? })` returns a `BakedRig` with `{ root, j, rest, restPos, body, glow, outline }`. Each joint's direct meshes merge into one vertex-coloured body mesh, plus one glow mesh for the `M_Glow` and `M_Ember` materials. The bake is cached per source and key and shared across rigs.
+  - `rot(rig, joint, x, y, z)` and `nudge(rig, joint, x, y, z)` pose a joint relative to its rest pose.
+  - `disposeBake(src)` frees the shared geometry.
+  - `loadGLB(url)` caches one load per URL; `forgetGLB(url)` drops it. Use local `public/models` URLs only.
+- **FX:**
+  - `Particles(parent, cap?, geo?, additive?)` draws up to `cap` particles in one instanced draw. Methods: `burst(BurstOpts)`, `update(dt)`, `clear()`, `dispose()`. `density` scales burst counts for reduced motion or the phone tier, and `alive` reports the live count.
+  - `Trail(parent, color, segs?, life?)` is a ribbon: `push(base, tip)`, `update(dt)`, `setColor`, `dispose`.
+  - `Shake` provides `add(amount)` and `apply(camera, dt)`. Call `apply` after placing the camera. `intensity` scales it, for example for reduced motion.
+- **Telegraphs:** `TelegraphView(parent, { color?, danger?, y?, opacity? })` takes `update(combat.telegraphs())` each frame. It pools ground decals for circle, sector and line shapes, each with a progress fill, and draws unblockables in `danger` red. It costs one draw per active telegraph. Also `active` and `dispose()`.

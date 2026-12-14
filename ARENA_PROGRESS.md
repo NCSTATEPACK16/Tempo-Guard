@@ -11,7 +11,7 @@ Owned by the Duel session until tag `core-v0.1`. Round 1 (branch `duel/round-1`)
 - [x] 3. Core platform: semantic input, audio, IndexedDB save + migrate, PWA toast, per-game netlify.toml
 - [x] 4. Verbs, posture, deflect, dash i-frames, time power, hit-stop
 - [x] 5. Telegraphs, attack-token cap, auto-aim, projectiles with reflection
-- [ ] 6. Render bridge + CORE_API.md, then tag `core-v0.1`
+- [x] 6. Render bridge + CORE_API.md, then tag `core-v0.1`
 
 **Milestone flags for Neon Rift:**
 - **M0 Foundation committed on duel/round-1 at 994926b** (slices 1–3: workspaces, `@arena/core/sim` kernel, `@arena/core/platform`). Neon Rift can branch from this commit.
@@ -36,10 +36,11 @@ Owned by the Duel session until tag `core-v0.1`. Round 1 (branch `duel/round-1`)
   - An attack-token cap: 2 foes at once by default, with chains keeping their token.
   - Soft-lock auto-aim with an assist cone and `aimTarget()`.
   - Projectiles: fired by `shots` attacks, reflected on deflect (Mirror Buckler flag for blocks), cut by strikes, dodged by i-frames, and slowed by time power. 18 tests, including a 600-tick bolt duel replay.
+- Slice 6, render bridge (`@arena/core/render`): interpolation, a dispose tracker, toon ramp and material, inverted-hull outlines, Blender rig baking and a GLB loader, instanced particles, trails, camera shake, and pooled telegraph decals with a progress-fill shader. 12 tests. The Duel placeholder now runs on the `Combat` kernel and these helpers. Its e2e forces both telegraph kinds so their shaders compile.
 
-**In-flight:** round 1 on `duel/round-1` (no PR until slices 1–6 are done).
+**In-flight:** round 1 PR from `duel/round-1` (slices 1–6 done).
 
-**Next:** slice 6, the render bridge and CORE_API.md. Then open the round 1 PR and tag `core-v0.1` once it merges.
+**Next:** the round 1 PR, merge, and tag `core-v0.1`. Then round 2 on `duel/round-2`, starting with slice 7: the arena, hero, camera, HUD and touch layout.
 
 - [ ] 7. Arena + hero, camera, HUD, touch layout
 - [ ] 8. Wave director, Hours 1–4, Pendulum Warden
@@ -58,6 +59,7 @@ Owned by the Duel session until tag `core-v0.1`. Round 1 (branch `duel/round-1`)
 - Ports: Duel dev 5174, preview 4174.
 - Tempo Guard's root e2e suite is load-sensitive on this Mac: it also fails 2 of 7 specs on a clean `main` checkout when other sessions are busy. Treat CI as the judge for it.
 - Core never imports `virtual:pwa-register`. Games pass `registerSW` into `setupUpdateToast`.
+- `scene.add(x)` returns the scene, not `x`. Chaining `.position` on it moves the whole scene. This hid the telegraph decals once.
 
 **Manual verification:**
 - On iPhone, landscape:
@@ -77,4 +79,5 @@ Owned by the Neon Rift session.
 - slice 2: sim kernel (`tuning`, `FixedLoop`, `Rng`, `Hasher`, math, input, `World`, `runReplay`). See CORE_API.md.
 - slice 3: `@arena/core/platform` (input, audio, save, PWA toast, `runRafLoop`). See CORE_API.md.
 - slice 4: `Combat` kernel, `COMBAT_TUNING`, `DEFAULT_COMBO`, combat types and events. `World.spawn` is now generic (`spawn<S extends E>`). See CORE_API.md.
+- slice 6 (**v0.1.0**): `@arena/core/render`. `CORE_VERSION` is `'0.1.0'`. The API is frozen at tag `core-v0.1`.
 - slice 5: `Projectile` entity, `telegraphs()`, `tryFoeAttack` and `tokensInUse()`, `aimTarget()`, `spawnProjectile`, `flags.blockReflects`, and the `foeFire`, `reflect`, `projectileCut` and `projectileHit` events.
