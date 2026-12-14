@@ -14,7 +14,7 @@ Owned by the Duel session until tag `core-v0.1`. Round 1 (branch `duel/round-1`)
 - [ ] 6. Render bridge + CORE_API.md, then tag `core-v0.1`
 
 **Milestone flags for Neon Rift:**
-- M0 Foundation committed on `duel/round-1`: not yet (slices 1–3)
+- **M0 Foundation committed on duel/round-1 at 994926b** (slices 1–3: workspaces, `@arena/core/sim` kernel, `@arena/core/platform`). Neon Rift can branch from this commit.
 - Round 1 merged to `main`: not yet
 - `core-v0.1` tagged: not yet
 
