@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.arena.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": ["src", "tests", "*.ts"]
+}

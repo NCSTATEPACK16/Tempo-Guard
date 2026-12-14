@@ -3,6 +3,10 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "workspaces": [
+    "packages/*",
+    "games/*"
+  ],
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build && node scripts/check-build.mjs",
@@ -11,7 +15,16 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "dev:duel": "npm run dev -w @arena/duel",
+    "build:duel": "npm run build -w @arena/duel",
+    "preview:duel": "npm run preview -w @arena/duel",
+    "e2e:duel": "npm run e2e -w @arena/duel",
+    "lint:games": "npm run lint -ws --if-present",
+    "typecheck:games": "npm run typecheck -ws --if-present",
+    "test:games": "npm run test -ws --if-present",
+    "build:games": "npm run build -ws --if-present",
+    "e2e:games": "npm run e2e -ws --if-present"
   },
   "dependencies": {
     "three": "0.187.0"
