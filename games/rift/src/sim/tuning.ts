@@ -61,4 +61,45 @@ export const RIFT = {
     /** Ranged foes back off inside this distance. */
     rangedHold: 7,
   },
+  director: {
+    /** Live fodder cap: min(cap, base + perSec * runSeconds). Same on every device so runs are fair. */
+    cap: 300,
+    capBase: 45,
+    capPerSec: 0.6,
+    /** Fodder HP multiplier: (1 + t / hpDiv) ^ hpPow. */
+    hpDiv: 110,
+    hpPow: 1.3,
+    /** Spawn ring around the hero; z is squashed to match the camera's aspect. */
+    ringMin: 17,
+    ringMax: 21,
+    ringZ: 0.8,
+    /** Set-piece rings close in from this radius. */
+    beatRing: 15,
+    /** Spawns slow to this fraction while a boss is up. */
+    bossRateMult: 0.35,
+    eliteHpPerSector: 0.6,
+  },
+  xp: {
+    /** XP to the next level: floor(a + b·l + c·l²). */
+    a: 4,
+    b: 4,
+    c: 0.45,
+    /** Gem value scales by 1 + t / valueRampSec. */
+    valueRampSec: 400,
+    /** Gems beyond this many merge into an existing one. */
+    maxGems: 650,
+    magnet: 2.2,
+    /** Pull speed: max(pullMin, pullMax − distance). */
+    pullMin: 8,
+    pullMax: 20,
+    pickup: 0.5,
+  },
+  hearts: { chance: 0.012, heal: 30 },
+  hero: { regen: 0.4 },
 } as const;
+
+/** XP needed to go from level l to l + 1. */
+export function xpNeed(l: number): number {
+  const X = RIFT.xp;
+  return Math.floor(X.a + X.b * l + X.c * l * l);
+}

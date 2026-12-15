@@ -6,10 +6,15 @@
  * Strike against fodder, reflected orbs against fodder, then swarm movement and contact damage.
  * Pure: seeded rng only, no DOM, no three.js.
  */
-import { Combat, FIXED_DT, Rng, inArc, type CombatEvent, type Foe, type InputFrame, type Projectile } from '@arena/core/sim';
+import { Combat, FIXED_DT, Rng, inArc, type CombatEvent, type Foe, type FoeAttackDef, type InputFrame, type Projectile } from '@arena/core/sim';
 import { FOE_KINDS } from '../data/foes';
+import { Director } from './director';
+import { Pickups, type Pickup } from './pickups';
 import { Swarm, type Fodder } from './swarm';
-import { RIFT, RIFT_COMBAT } from './tuning';
+import { RIFT, RIFT_COMBAT, xpNeed } from './tuning';
+
+/** The elite's one attack: a telegraphed ground slam around itself. */
+export const ELITE_SLAM: FoeAttackDef = { id: 'elite-slam', windup: 0.9, active: 0.12, recover: 0.8, range: 2.8, arc: -1, dmg: 18, posture: 30, telegraph: 'circle' };
 
 export type DamageSource = 'strike' | 'weapon' | 'shot' | 'shock' | 'burst';
 
@@ -19,7 +24,10 @@ export type RiftEvent =
   | { type: 'fodderHit'; id: number; dmg: number; x: number; z: number; source: DamageSource }
   | { type: 'fodderKill'; id: number; kind: string; x: number; z: number; source: DamageSource }
   | { type: 'shieldBreak'; id: number; x: number; z: number }
-  | { type: 'fodderFire'; id: number; x: number; z: number };
+  | { type: 'fodderFire'; id: number; x: number; z: number }
+  | { type: 'beat'; beat: 'ring' | 'elite' | 'breather' | 'boss'; count: number }
+  | { type: 'pickup'; kind: Pickup['kind']; x: number; z: number; v: number }
+  | { type: 'levelUp'; level: number };
 
 export interface RunOptions {
   seed: number;
@@ -38,7 +46,16 @@ export class RiftRun {
   kills = 0;
   /** Unfrozen sim seconds since the run started. */
   time = 0;
-  readonly director: boolean;
+  readonly directed: boolean;
+  readonly dir = new Director();
+  readonly pickups = new Pickups();
+  level = 1;
+  xp = 0;
+  /** Level-ups and chests waiting for a draft (the draft slice opens them). */
+  pendingLevels = 0;
+  pendingChests = 0;
+  /** Magnet radius (passives widen it). */
+  magnet = RIFT.xp.magnet;
 
   /** Fodder already hit by the current strike. */
   private strikeHit = new Set<number>();
@@ -51,7 +68,7 @@ export class RiftRun {
     // The arena is endless: no bounds. (The Null Sun supplies a shrinking one in sector 3.)
     this.combat = new Combat({ seed: opts.seed, tuning: RIFT_COMBAT, bounds: (x, z) => [x, z] });
     this.rng = Rng.derive(opts.seed, 0x5a12);
-    this.director = opts.director ?? true;
+    this.directed = opts.director ?? true;
     this.combat.hero.x = 0;
     this.combat.hero.z = 0;
     this.combat.hero.facing = Math.PI;
@@ -83,6 +100,44 @@ export class RiftRun {
     return this.combat.spawnFoe({ x, z, hp: Math.round(def.hp * hpMult), maxPosture: 140, radius: def.radius, type: 'elite', mass: 0.3, flinchEvery: 0, superArmor: true });
   }
 
+  /** Silently remove the n fodder farthest from the hero (no drops). */
+  cullFarthest(n: number): void {
+    const h = this.hero;
+    const live = this.swarm.list.filter((f) => !f.dead);
+    live.sort((a, b) => (b.x - h.x) ** 2 + (b.z - h.z) ** 2 - ((a.x - h.x) ** 2 + (a.z - h.z) ** 2) || a.id - b.id);
+    for (let i = 0; i < n && i < live.length; i++) live[i]!.dead = true;
+    this.swarm.compact();
+  }
+
+  /** Called by the director when a set piece fires. */
+  beat(b: { type: 'ring' | 'elite' | 'breather' | 'boss'; count: number }): void {
+    this.emit({ type: 'beat', beat: b.type, count: b.count });
+  }
+
+  /** Called by pickups when the hero collects one. */
+  collect(g: Pickup): void {
+    const h = this.hero;
+    if (g.kind === 'xp') {
+      this.xp += g.v;
+      while (this.xp >= xpNeed(this.level)) {
+        this.xp -= xpNeed(this.level);
+        this.level++;
+        this.pendingLevels++;
+        this.emit({ type: 'levelUp', level: this.level });
+      }
+    } else if (g.kind === 'heart') {
+      h.hp = Math.min(h.maxHp, h.hp + RIFT.hearts.heal);
+    } else {
+      this.pendingChests++;
+    }
+    this.emit({ type: 'pickup', kind: g.kind, x: g.x, z: g.z, v: g.v });
+  }
+
+  /** True while the hero is alive and nothing is waiting for a draft. */
+  get dead(): boolean {
+    return this.hero.state === 'dead';
+  }
+
   // ------------------------------------------------------------------ step
 
   step(input: InputFrame): void {
@@ -102,8 +157,13 @@ export class RiftRun {
     this.strikeVsFodder();
     this.shotsVsFodder();
     this.moveSwarm();
+    this.eliteAi();
     this.handleKernelEvents(); // contact deflects raised during the swarm pass
     this.swarm.compact();
+    if (this.directed) this.dir.tick(this, FIXED_DT, false);
+    this.pickups.tick(this, this.magnet);
+    const h = this.hero;
+    if (h.state !== 'dead') h.hp = Math.min(h.maxHp, h.hp + RIFT.hero.regen * FIXED_DT);
   }
 
   /** Point a fresh strike at the nearest fodder; the kernel's own soft-lock still prefers elites. */
@@ -155,6 +215,12 @@ export class RiftRun {
       case 'kill':
         this.kills++;
         this.combat.addTimeMeter(RIFT.overdrive.killGain * RIFT.overdrive.eliteKillMult);
+        if (e.foeType === 'elite') {
+          const xp = FOE_KINDS.find((k) => k.id === 'elite')!.xp;
+          this.pickups.drop('xp', e.x, e.z, xp * (1 + this.time / RIFT.xp.valueRampSec), this);
+          this.pickups.drop('heart', e.x - 0.5, e.z);
+          this.pickups.drop('chest', e.x + 0.5, e.z);
+        }
         break;
       case 'reflect': {
         const src = this.orbSource.get(e.projectile);
@@ -233,8 +299,12 @@ export class RiftRun {
     this.combat.addTimeMeter(RIFT.overdrive.killGain);
     const def = FOE_KINDS[f.kind]!;
     this.emit({ type: 'fodderKill', id: f.id, kind: def.id, x: f.x, z: f.z, source });
+    this.pickups.drop('xp', f.x, f.z, def.xp * (1 + this.time / RIFT.xp.valueRampSec), this);
+    if (this.rng.chance(RIFT.hearts.chance)) this.pickups.drop('heart', f.x + 0.3, f.z);
     if (def.splits) {
-      for (let i = 0; i < def.splits; i++) {
+      // Splits only fill free room under the live cap.
+      const room = Director.cap(this.time) - (this.swarm.list.filter((o) => !o.dead).length);
+      for (let i = 0; i < Math.min(def.splits, room); i++) {
         const c = this.swarm.spawn('drone', f.x + this.rng.range(-0.6, 0.6), f.z + this.rng.range(-0.6, 0.6), 1, this.rng);
         c.grow = 0.6;
       }
@@ -300,9 +370,36 @@ export class RiftRun {
     }
   }
 
+  /** Elites chase and slam; attack tokens keep a crowd of them readable. */
+  private eliteAi(): void {
+    const c = this.combat;
+    const h = this.hero;
+    const def = FOE_KINDS.find((k) => k.id === 'elite')!;
+    const ramp = 1 + this.time / RIFT.swarm.speedRampSec;
+    for (const f of c.foes()) {
+      if (f.type !== 'elite' || f.state === 'dead') continue;
+      const dx = h.x - f.x;
+      const dz = h.z - f.z;
+      const d = Math.hypot(dx, dz) || 1;
+      const hold = d < 1.6;
+      f.wantVx = hold ? 0 : (dx / d) * def.speed * ramp;
+      f.wantVz = hold ? 0 : (dz / d) * def.speed * ramp;
+      if (f.state === 'idle' || f.state === 'guard') {
+        f.facing = Math.atan2(dx, dz);
+        if (d < ELITE_SLAM.range - 0.4) c.tryFoeAttack(f, ELITE_SLAM);
+      }
+      if (d > RIFT.swarm.recycleDist) {
+        f.x = h.x - (dx / d) * RIFT.swarm.spawnRing;
+        f.z = h.z - (dz / d) * RIFT.swarm.spawnRing;
+      }
+    }
+  }
+
   hash(): string {
     return this.combat.hash((h) => {
-      h.add(this.kills).add(this.time).add(this.rng.state).add(this.swarm.count);
+      h.add(this.kills).add(this.time).add(this.rng.state).add(this.swarm.count).add(this.level).add(this.xp);
+      h.add(this.dir.sector).add(this.dir.sectorTime).add(this.pickups.list.length);
+      for (const g of this.pickups.list) h.add(g.x).add(g.z).add(g.v);
       for (const f of this.swarm.list) h.add(f.id).add(f.kind).add(f.x).add(f.z).add(f.hp).add(f.shielded);
     });
   }
