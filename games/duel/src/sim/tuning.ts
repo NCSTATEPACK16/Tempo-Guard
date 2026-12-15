@@ -11,6 +11,15 @@ export const DUEL = {
   spawnSec: 0.8,
   /** Spawn gates sit at the numerals, this far from the centre. */
   gateRadius: 9.8,
+  /** Seconds between minute-hand sweeps from Hour 3, and in a boss's phase 2. */
+  sweepFromHour: 3,
+  sweepSec: 16,
+  bossPhase2SweepSec: 10,
+  /** Breather between hours (s) and the HP restored when an hour is cleared (fraction of max). */
+  breatherSec: 3,
+  clearHeal: 0.25,
+  /** Last campaign hour playable in this build (slice 8: Hour 4; slice 11 raises it to 12). */
+  finalHour: 4,
   /** Extra deflect ticks on touch (research: 10–12 on touch). */
   touchDeflectBonus: 2,
   ai: {

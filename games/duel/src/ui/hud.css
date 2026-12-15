@@ -39,3 +39,17 @@ canvas { display: block; position: fixed; inset: 0; width: 100vw; height: 100dvh
 .cd-paused { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(20, 8, 24, 0.55); color: var(--brass); font: 700 32px Georgia, serif; letter-spacing: 0.1em; z-index: 30; }
 @media (prefers-reduced-motion: reduce) { .cd-banner { animation-duration: 0.01s; animation-fill-mode: none; opacity: 1; } .cd-bar > i { transition: none; } }
 @media (max-height: 430px) { .cd-hour b { font-size: 17px; } .cd-vitals { width: min(30vw, 220px); } }
+.cd-boss { position: fixed; top: calc(var(--st) + 52px); left: 50%; transform: translateX(-50%); width: min(46vw, 440px); text-align: center; color: var(--ink); font: 600 13px system-ui, sans-serif; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); pointer-events: none; z-index: 10; display: none; }
+.cd-boss.on { display: block; }
+.cd-boss b { font: 700 15px Georgia, 'Times New Roman', serif; letter-spacing: 0.06em; color: #ffd0a0; }
+.cd-boss .cd-bar.hp { --c: linear-gradient(90deg, #8a1c1c, #ff5a3d); height: 12px; margin-top: 3px; }
+.cd-boss .cd-bar.posture { margin-top: 3px; }
+.cd-boss .pips { color: #ff5a3d; font-size: 13px; margin-top: 2px; letter-spacing: 0.3em; }
+.cd-card { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(42, 22, 56, 0.82), rgba(20, 8, 24, 0.94)); z-index: 40; color: var(--ink); font: 500 15px system-ui, sans-serif; }
+.cd-card .inner { text-align: center; max-width: min(88vw, 520px); padding: 24px; }
+.cd-card h1 { margin: 0 0 6px; font: 700 clamp(28px, 6vw, 46px)/1.05 Georgia, 'Times New Roman', serif; letter-spacing: 0.08em; color: var(--brass); }
+.cd-card p { margin: 6px 0; opacity: 0.9; }
+.cd-card .stats { display: flex; gap: 18px; justify-content: center; margin: 14px 0 18px; font-size: 14px; }
+.cd-card .stats b { display: block; font-size: 22px; color: var(--brass); }
+.cd-card button { min-width: 132px; min-height: 48px; margin: 6px; padding: 0 18px; border-radius: 12px; border: 2px solid var(--brass); background: rgba(242, 193, 78, 0.12); color: var(--ink); font: 700 16px system-ui, sans-serif; letter-spacing: 0.04em; cursor: pointer; }
+.cd-card button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }

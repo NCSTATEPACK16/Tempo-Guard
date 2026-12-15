@@ -24,6 +24,9 @@ export class Hud {
   private readonly cogs: HTMLSpanElement;
   private readonly vignette: HTMLDivElement;
   private readonly foeBars = new Map<number, HTMLDivElement>();
+  private readonly boss: HTMLDivElement;
+  private bossId = 0;
+  private bossPhases = 1;
 
   constructor(private readonly parent: HTMLElement = document.body) {
     this.root = document.createElement('div');
@@ -39,7 +42,46 @@ export class Hud {
     this.root.append(vitals, this.hour, this.cogs);
     this.vignette = document.createElement('div');
     this.vignette.className = 'cd-vignette';
-    parent.append(this.vignette, this.root);
+    this.boss = document.createElement('div');
+    this.boss.className = 'cd-boss';
+    this.boss.dataset.testid = 'boss-bar';
+    parent.append(this.vignette, this.root, this.boss);
+  }
+
+  /** Show a boss bar for foe `id` (0 hides it). */
+  setBoss(id: number, title = '', phases = 1): void {
+    this.bossId = id;
+    this.bossPhases = phases;
+    this.boss.classList.toggle('on', id !== 0);
+    if (id) {
+      this.boss.innerHTML = `<b>${title}</b>`;
+      this.boss.append(bar('hp'), bar('posture'));
+      const pips = document.createElement('div');
+      pips.className = 'pips';
+      this.boss.append(pips);
+    }
+  }
+
+  /** A full-screen card (win, lose) with buttons; returns it. */
+  card(html: string, buttons: { label: string; act: () => void }[]): HTMLDivElement {
+    document.querySelector('.cd-card')?.remove();
+    const c = document.createElement('div');
+    c.className = 'cd-card';
+    c.innerHTML = `<div class="inner">${html}<div class="btns"></div></div>`;
+    const row = c.querySelector('.btns') as HTMLDivElement;
+    for (const b of buttons) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.textContent = b.label;
+      el.addEventListener('click', () => {
+        c.remove();
+        b.act();
+      });
+      row.appendChild(el);
+    }
+    this.parent.appendChild(c);
+    (row.firstElementChild as HTMLButtonElement | null)?.focus();
+    return c;
   }
 
   setHour(n: number, sub = ''): void {
@@ -67,8 +109,16 @@ export class Hud {
     setFill(this.time, h.time.activeTicks > 0 ? h.time.activeTicks / T.durationTicks : h.time.meter / T.meterMax);
     this.time.classList.toggle('full', h.time.meter >= T.meterMax);
     this.vignette.className = `cd-vignette${c.timeActive ? ' time' : h.hp < h.maxHp * 0.3 && h.state !== 'dead' ? ' low' : ''}`;
+    const boss = this.bossId ? c.foeById(this.bossId) : undefined;
+    if (this.bossId && !boss) this.setBoss(0);
+    if (boss) {
+      setFill(this.boss.children[1] as HTMLElement, boss.hp / boss.maxHp);
+      setFill(this.boss.children[2] as HTMLElement, boss.posture / boss.maxPosture);
+      (this.boss.children[3] as HTMLElement).textContent = '◆'.repeat(boss.phases) + '◇'.repeat(Math.max(0, this.bossPhases - boss.phases));
+    }
     const seen = new Set<number>();
     for (const f of c.foes()) {
+      if (f.id === this.bossId) continue;
       seen.add(f.id);
       const el = this.foeBar(f);
       const show = f.hp < f.maxHp || f.posture > 1;
@@ -102,6 +152,7 @@ export class Hud {
   dispose(): void {
     this.root.remove();
     this.vignette.remove();
+    this.boss.remove();
     for (const el of this.foeBars.values()) el.remove();
     this.foeBars.clear();
   }

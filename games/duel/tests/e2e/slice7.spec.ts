@@ -45,7 +45,7 @@ test.describe('Duel arena, HUD and bots', () => {
       if ((await page.evaluate(() => window.__duel!.hero().state)) === 'dead') break;
     }
     const s = await page.evaluate(() => window.__duel!.stats());
-    console.log(`idle bot: died after ${sec}s, waves cleared ${s.cleared}, hits taken ${s.hurt}`);
+    console.log(`idle bot: died after ${sec}s, hour reached ${s.hour}, hits taken ${s.hurt}`);
     expect(await page.evaluate(() => window.__duel!.hero().state)).toBe('dead');
   });
 

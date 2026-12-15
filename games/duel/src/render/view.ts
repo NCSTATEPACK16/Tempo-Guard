@@ -290,6 +290,16 @@ export class DuelView {
     }
   }
 
+  /** Drop every foe view (a new run reuses foe ids). */
+  resetRun(): void {
+    for (const a of this.foes.values()) a.dispose();
+    for (const a of this.dying) a.dispose();
+    this.foes.clear();
+    this.dying.length = 0;
+    this.fx.clear();
+    this.shards.clear();
+  }
+
   dispose(): void {
     for (const a of this.foes.values()) a.dispose();
     for (const a of this.dying) a.dispose();

@@ -1,7 +1,9 @@
 // Clockwork Duel entry: wires the pure DuelSim to the view, HUD, input and audio.
 import { CORE_VERSION, FixedLoop, emptyInput, type CombatEvent, type InputFrame, type InputScript } from '@arena/core';
 import { InputManager, SFX, SynthAudio, runRafLoop, setupUpdateToast, type TouchButton } from '@arena/core/platform';
-import { DuelSim } from './sim/duel';
+import { DuelRun } from './sim/run';
+import { FOES } from './sim/foes';
+import { HOUR_LINES, romanHour } from './sim/hours';
 import { DUEL } from './sim/tuning';
 import { DuelView } from './render/view';
 import { Hud } from './ui/hud';
@@ -23,7 +25,6 @@ const BUTTONS: TouchButton[] = [
   { action: 'time', label: 'Time', glyph: '⧗', color: '#ff9ec4', size: 58, at: [164, 146] },
 ];
 
-let sim = new DuelSim(SEED);
 const view = new DuelView(document.body, { phone: PHONE, reducedMotion: REDUCED });
 const hud = new Hud();
 const input = new InputManager({ mouseTarget: view.renderer.domElement, buttons: BUTTONS });
@@ -36,60 +37,94 @@ help.className = 'cd-help';
 help.textContent = 'WASD move · J strike (hold: heavy) · K guard (tap: deflect) · L dash · I time · Esc pause';
 document.body.appendChild(help);
 
-// ------------------------------------------------------------------ training Hour (slice 7; the wave director arrives in slice 8)
-const hour = 1;
-let cleared = 0;
-let respawnT = 1;
-let deadT = -1;
+// ------------------------------------------------------------------ the run
+let run = new DuelRun(SEED);
+let runCount = 0;
 let paused = false;
 let last: InputFrame = emptyInput();
 const pending: CombatEvent[] = [];
-const stats = { deflects: 0, deathblows: 0, kills: 0, hurt: 0 };
 
-function newRun(): void {
-  sim = new DuelSim(SEED + cleared);
-  deadT = -1;
-  respawnT = 1;
-  hud.setHour(hour, 'Training: the Cogling drills');
-  hud.banner('HOUR I', 'The Great Clock has stopped');
+function startRun(seed = SEED + runCount): void {
+  document.querySelector('.cd-card')?.remove();
+  run = new DuelRun(seed);
+  runCount++;
+  pending.length = 0;
+  view.resetRun();
+  hud.setBoss(0);
+  run.begin(1);
+  handleRunEvents();
 }
 
 function applyAssists(): void {
   const touch = input.touch.visible;
-  sim.combat.assist.deflectWindowBonus = touch ? DUEL.touchDeflectBonus : 0;
-  sim.combat.assist.aimCone = touch ? -1 : sim.combat.tuning.aim.cone;
+  run.sim.combat.assist.deflectWindowBonus = touch ? DUEL.touchDeflectBonus : 0;
+  run.sim.combat.assist.aimCone = touch ? -1 : run.sim.combat.tuning.aim.cone;
 }
 
-/** One fixed tick of the game (sim plus the slice-7 training director). */
-function tick(frame: InputFrame): void {
-  last = frame;
-  if (frame.pressed.pause && !TEST) setPaused(!paused);
-  if (paused) return;
-  applyAssists();
-  sim.step(frame);
-  for (const e of sim.drainEvents()) {
-    pending.push(e);
-    if (e.type === 'deflect') stats.deflects++;
-    if (e.type === 'deathblow') stats.deathblows++;
-    if (e.type === 'kill') stats.kills++;
-    if (e.type === 'heroHurt') stats.hurt++;
-  }
-  if (sim.hero.state === 'dead') {
-    if (deadT < 0) deadT = 0;
-    deadT += 1 / 60;
-    if (deadT > 2.5 && !TEST) newRun();
-    return;
-  }
-  if (sim.combat.foes().length === 0) {
-    respawnT -= 1 / 60;
-    if (respawnT <= 0) {
-      const n = Math.min(3, 1 + Math.floor(cleared / 2));
-      for (let i = 0; i < n; i++) sim.spawn(cleared >= 3 && i === 0 ? 'duelist' : 'cogling');
-      if (cleared >= 2) sim.spawn('gunner');
-      cleared++;
-      respawnT = 2;
+function statsHtml(): string {
+  const s = run.stats;
+  const secs = Math.round(s.ticks / 60);
+  return `<div class="stats"><div><b>${romanHour(run.hour)}</b>hour</div><div><b>${s.deflects}</b>deflects</div><div><b>${s.deathblows}</b>deathblows</div><div><b>${s.kills}</b>stopped</div><div><b>${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}</b>time</div></div>`;
+}
+
+function handleRunEvents(): void {
+  for (const e of run.drainEvents()) {
+    switch (e.type) {
+      case 'hourStart':
+        hud.setHour(e.hour, e.boss ? (FOES[e.boss]?.title ?? '') : '');
+        hud.banner(`HOUR ${romanHour(e.hour)}`, HOUR_LINES[e.hour] ?? '');
+        break;
+      case 'hourClear':
+        if (run.mode === 'breather') hud.banner('THE HOUR TURNS', 'Wind your spring');
+        audio.play(SFX.level());
+        break;
+      case 'bossSpawn': {
+        const def = FOES[e.kind];
+        hud.setBoss(e.foe, def?.title ?? e.kind, def?.phases ?? 1);
+        if (def?.barks) hud.banner(def.title ?? '', `“${def.barks.spawn}”`);
+        break;
+      }
+      case 'bossPhase': {
+        const def = FOES[e.kind];
+        hud.banner('PHASE II', def?.barks ? `“${def.barks.phase2}”` : '');
+        audio.play(SFX.warn());
+        break;
+      }
+      case 'bossDown': {
+        const def = FOES[e.kind];
+        if (def?.barks) hud.banner(`${(def.title ?? '').toUpperCase()} STOPPED`, `“${def.barks.death}”`);
+        break;
+      }
+      case 'won':
+        window.setTimeout(() => {
+          hud.card(`<h1>THE FOURTH HOUR STRIKES</h1><p>The Pendulum Warden is still. Above you, the Twin Hands wait in the eighth hour.</p>${statsHtml()}<p><small>Hours V–XII arrive in a later build.</small></p>`, [
+            { label: 'Climb again', act: () => startRun() },
+          ]);
+          window.dispatchEvent(new Event('arena:menu'));
+        }, 1800);
+        break;
+      case 'lost':
+        window.setTimeout(() => {
+          hud.card(`<h1>WOUND DOWN</h1><p>The Last Escapement stops in Hour ${romanHour(e.hour)}.</p>${statsHtml()}`, [
+            { label: 'Retry', act: () => startRun() },
+            { label: 'Same clock', act: () => startRun(run.seed) },
+          ]);
+          window.dispatchEvent(new Event('arena:menu'));
+        }, 1600);
+        break;
     }
   }
+}
+
+/** One fixed tick of the game. */
+function tick(frame: InputFrame): void {
+  last = frame;
+  if (frame.pressed.pause && !TEST && run.mode !== 'won' && run.mode !== 'lost') setPaused(!paused);
+  if (paused) return;
+  applyAssists();
+  run.step(frame);
+  for (const e of run.sim.drainEvents()) pending.push(e);
+  handleRunEvents();
 }
 
 const loop = new FixedLoop(() => {
@@ -155,22 +190,20 @@ function playAudio(e: CombatEvent): void {
     case 'timeEnd':
       audio.setMusicRate(1);
       break;
-    case 'heroDeath':
-      hud.banner('WOUND DOWN', 'The Last Escapement stops… for now');
-      break;
   }
 }
 
 function render(alpha: number, dt: number): void {
   if (!view.ready) return;
+  const sim = run.sim;
   for (const e of pending) {
     view.onEvent(e, sim);
     playAudio(e);
   }
   pending.length = 0;
-  view.render(sim, paused ? 1 : alpha, paused ? 0 : dt, hour);
+  view.render(sim, paused ? 1 : alpha, paused ? 0 : dt, Math.max(1, run.hour));
   hud.update(sim.combat, view.project, view.foeScales());
-  hud.setCogs(stats.kills);
+  hud.setCogs(run.stats.kills);
   const h = sim.hero;
   const T = sim.combat.tuning;
   input.touch.setMeter('time', h.time.activeTicks > 0 ? h.time.activeTicks / T.time.durationTicks : h.time.meter / T.time.meterMax, h.time.meter >= T.time.meterMax);
@@ -179,12 +212,12 @@ function render(alpha: number, dt: number): void {
 }
 
 void view.load().then(() => {
-  newRun();
+  startRun(SEED);
   runRafLoop(loop, render);
 });
 
 if (import.meta.env.PROD) {
-  void import('virtual:pwa-register').then(({ registerSW }) => setupUpdateToast({ register: registerSW, canShowNow: () => paused || sim.hero.state === 'dead' }));
+  void import('virtual:pwa-register').then(({ registerSW }) => setupUpdateToast({ register: registerSW, canShowNow: () => paused || run.mode === 'won' || run.mode === 'lost' }));
 }
 
 // ------------------------------------------------------------------ debug hook (bots, e2e)
@@ -200,7 +233,9 @@ export interface DuelDebug {
   touchVisible: () => boolean;
   hero: () => { x: number; z: number; hp: number; maxHp: number; state: string; posture: number; meter: number };
   foes: () => { id: number; type: string; x: number; z: number; hp: number; state: string }[];
-  stats: () => typeof stats & { cleared: number };
+  stats: () => DuelRun['stats'] & { hour: number; mode: string };
+  /** Start a fresh run (optionally at an hour, for tests). */
+  restart: (seed?: number, hour?: number) => void;
   drawCalls: () => number;
   debugAttack: (unblockable: boolean) => number;
   cueHand: () => void;
@@ -216,24 +251,34 @@ window.__duel = {
   ready: () => view.ready,
   coreVersion: CORE_VERSION,
   test: TEST,
-  ticks: () => sim.world.tick,
+  ticks: () => run.sim.world.tick,
   step: (sec, script) => {
     if (!TEST) return 0;
     const n = Math.round(sec * 60);
-    for (let i = 0; i < n; i++) tick(script ? script(sim.world.tick) : emptyInput());
+    for (let i = 0; i < n; i++) tick(script ? script(run.sim.world.tick) : emptyInput());
     return n;
   },
   lastInput: () => last,
   audioState: () => audio.state,
   touchVisible: () => input.touch.visible,
-  hero: () => ({ x: sim.hero.x, z: sim.hero.z, hp: sim.hero.hp, maxHp: sim.hero.maxHp, state: sim.hero.state, posture: sim.hero.posture, meter: sim.hero.time.meter }),
-  foes: () => sim.combat.foes().map((f) => ({ id: f.id, type: f.type, x: f.x, z: f.z, hp: f.hp, state: f.state })),
-  stats: () => ({ ...stats, cleared }),
+  hero: () => {
+    const h = run.sim.hero;
+    return { x: h.x, z: h.z, hp: h.hp, maxHp: h.maxHp, state: h.state, posture: h.posture, meter: h.time.meter };
+  },
+  foes: () => run.sim.combat.foes().map((f) => ({ id: f.id, type: f.type, x: f.x, z: f.z, hp: f.hp, state: f.state })),
+  stats: () => ({ ...run.stats, hour: run.hour, mode: run.mode }),
+  restart: (seed, hour) => {
+    startRun(seed ?? SEED);
+    if (hour && hour > 1) {
+      run.begin(hour);
+      handleRunEvents();
+    }
+  },
   drawCalls: () => view.renderer.info.render.calls,
   debugAttack: (unblockable) => {
-    const f = sim.combat.foes()[0];
-    if (f) sim.combat.startFoeAttack(f, unblockable ? { id: 'sweep', windup: 0.9, active: 0.15, recover: 0.8, range: 2.6, arc: -1, dmg: 14, posture: 0, unblockable: true } : { id: 'jab', windup: 2, active: 0.1, recover: 0.6, range: 2, arc: 0.3, dmg: 8, posture: 18 });
-    return sim.combat.telegraphs().length;
+    const f = run.sim.combat.foes()[0];
+    if (f) run.sim.combat.startFoeAttack(f, unblockable ? { id: 'sweep', windup: 0.9, active: 0.15, recover: 0.8, range: 2.6, arc: -1, dmg: 14, posture: 0, unblockable: true } : { id: 'jab', windup: 2, active: 0.1, recover: 0.6, range: 2, arc: 0.3, dmg: 8, posture: 18 });
+    return run.sim.combat.telegraphs().length;
   },
-  cueHand: () => sim.hands.cue(),
+  cueHand: () => run.sim.hands.cue(),
 };
