@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Tempo Guard · Three directions</title>
+    <style>
+      body { margin: 0; min-height: 100dvh; font-family: ui-rounded, system-ui, -apple-system, sans-serif; color: #fff8ec;
+        background: radial-gradient(ellipse at top, #2b2240, #0c0910); display: flex; flex-direction: column; align-items: center;
+        padding: max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left)); box-sizing: border-box; }
+      h1 { margin: 8px 0 2px; font-size: clamp(26px, 4vw, 40px); }
+      .sub { opacity: .8; margin: 0 0 18px; text-align: center; max-width: 760px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; width: min(1100px, 100%); }
+      a.card { text-decoration: none; color: inherit; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 8px;
+        border: 2px solid rgba(255,255,255,.15); min-height: 260px; position: relative; overflow: hidden; transition: transform .15s; }
+      a.card:active, a.card:hover { transform: translateY(-3px); }
+      .tag { font-size: 12px; letter-spacing: .25em; opacity: .85; }
+      .nm { font-size: 28px; font-weight: 900; }
+      ul { margin: 0; padding-left: 18px; line-height: 1.45; font-size: 14px; }
+      .go { margin-top: auto; font-weight: 900; font-size: 17px; }
+      .a { background: linear-gradient(160deg, #6b2c2c, #e09a46 120%); }
+      .b { background: linear-gradient(160deg, #07021a, #3a0f6b 60%, #ff2bd6 160%); border-color: #ff4fe0; box-shadow: 0 0 30px rgba(255, 60, 220, .25); }
+      .c { background: linear-gradient(160deg, #1d2b3a, #c4562a 130%); }
+      .foot { margin-top: 20px; font-size: 13px; opacity: .7; text-align: center; max-width: 760px; }
+    </style>
+  </head>
+  <body>
+    <div class="tag">TEMPO GUARD · DESIGN DIRECTIONS</div>
+    <h1>Pick the path</h1>
+    <p class="sub">Three playable prototypes. Each one tests a different art direction, combat model and touch layout, built from the genre research. Play them on iPhone and iPad and tell me which one feels like the game.</p>
+    <div class="grid">
+      <a class="card a" href="./duel/index.html">
+        <div class="tag">DIRECTION A</div><div class="nm">Clockwork Duel</div>
+        <ul><li>Toon-inked brass automatons on a clock face at dusk</li><li>Posture duels: deflect · break · deathblow</li><li>4 buttons, tap/hold variants</li><li>Endless waves, elites, 2-phase boss every 5th wave, 22-part shop with lock &amp; reroll</li></ul>
+        <div class="go">Play A ▶</div></a>
+      <a class="card b" href="./rift/index.html">
+        <div class="tag">DIRECTION B</div><div class="nm">Neon Rift</div>
+        <ul><li>Synthwave grid, bloom, hundreds of glowing foes</li><li>One-thumb horde survival: blades swing on their own</li><li>Level-up drafts, 18 weapons/passives, evolutions</li><li>10-minute runs, boss at 5 and 10 min</li></ul>
+        <div class="go">Play B ▶</div></a>
+      <a class="card c" href="./ember/index.html">
+        <div class="tag">DIRECTION C</div><div class="nm">Ember Shrine</div>
+        <ul><li>Painterly dusk ruins, lantern light, drifting embers</li><li>Room-by-room brawler with 3 weapon aspects</li><li>Spirit boons with duo synergies</li><li>Dash-strike, cast, mini-boss and 2-phase boss</li></ul>
+        <div class="go">Play C ▶</div></a>
+    </div>
+    <p class="foot">Prototypes, not the shipping game: rough edges expected. Landscape recommended. Keyboard and gamepad also work.<br/><a href="../index.html" style="color:#ffd84a">Back to the current Tempo Guard build</a></p>
+  </body>
+</html>

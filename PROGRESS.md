@@ -23,7 +23,12 @@ Plan: milestones M0–M3 from `docs/CHRONO_KNIGHT_PRD_v3.md` §4, split into PR 
 - [x] 14. Perf pass: instancing, draw-call counter, dispose audit — AC-MEM-1
 
 ## In-flight
-(none)
+- **Art/combat direction prototypes** (branch `proto/three-directions`, preview-only PR — do not merge until a direction is chosen). Three throwaway playables under `prototypes/` (outside `src/sim`, no sim invariants apply), built from `reports/Endless arena game design benchmarks.md`:
+  - A `prototypes/duel/` Clockwork Duel — toon/ink brass, posture & deflect duelling, endless waves + 22-part workshop, two-phase boss every 5th wave.
+  - B `prototypes/rift/` Neon Rift — synthwave bloom horde survival, auto weapons, 6 weapons / 8 passives / 6 evolutions, 10-minute run with two bosses.
+  - C `prototypes/ember/` Ember Shrine — painterly dusk ruins, Hades-style room brawler, 3 weapon aspects, Fox/Crane/Tortoise boons + duos, market, mini-boss, Ashen Warden, endless Heat.
+  - Models are generated headless by `prototypes/blender/build_models.py` (Blender 5.2 CLI) into `prototypes/assets/*.glb`. Debug hooks: `window.__duel`, `window.__rift`, `window.__ember`; append `?test` to stop auto-pause when hidden.
+  - Next: owner plays all three on iPhone/iPad from the Netlify preview, picks a direction; then fold the winning art/combat ideas into `src/` as M4+ slices.
 
 ## Next
 M3 is complete. Next up (owner-driven): M4 web launch — Netlify production deploy, offline PWA verification on device, itch.io page, launch post. The Manual verification list below is the gate.

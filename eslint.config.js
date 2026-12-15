@@ -7,7 +7,7 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   { files: ['scripts/**', '*.config.*', 'tests/**'], languageOptions: { globals: globals.node } },
-  { files: ['src/**'], languageOptions: { globals: globals.browser } },
+  { files: ['src/**', 'prototypes/**'], languageOptions: { globals: globals.browser } },
   {
     files: ['src/sim/**/*.ts'],
     rules: {
