@@ -7,6 +7,7 @@
  * wireframe overlay per type. Phone keeps exactly one InstancedMesh per foe type.
  */
 import * as THREE from 'three';
+import { loadGLB } from '@arena/core/render';
 import { FOE_KINDS, type FoeGeo, type FoeKind } from '../data/foes';
 import type { RenderTier } from '../data/tiers';
 
@@ -115,6 +116,7 @@ export class SwarmRenderer {
   private readonly pools: Pool[] = [];
   private readonly glass: THREE.ShaderMaterial;
   private readonly wireMat: THREE.MeshBasicMaterial | null;
+  private disposed = false;
   private time = 0;
 
   constructor(
@@ -153,6 +155,29 @@ export class SwarmRenderer {
       this.pools.push({ kind, geo, core, wire, count: 0, overflow: 0 });
     }
     scene.add(this.group);
+  }
+
+  /** Load `rift_foes.glb` and swap each pool's geometry to its sculpted Blender LOD0 mesh (0 extra draws). */
+  async loadModels(): Promise<void> {
+    const src = await loadGLB('./models/rift_foes.glb');
+    if (this.disposed) return;
+    const byName = new Map<string, THREE.BufferGeometry>();
+    src.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m.name) byName.set(m.name, m.geometry);
+    });
+    for (const p of this.pools) {
+      const meshGeo = byName.get(`foe_${p.kind.id}`);
+      if (!meshGeo) continue;
+      const next = meshGeo.clone();
+      for (const k of Object.keys(next.attributes)) {
+        if (k !== 'position' && k !== 'normal') next.deleteAttribute(k);
+      }
+      p.geo.dispose();
+      p.geo = next;
+      p.core.geometry = next;
+      if (p.wire) p.wire.geometry = next;
+    }
   }
 
   /** Instances drawn last frame, by foe id. */
@@ -224,6 +249,7 @@ export class SwarmRenderer {
   }
 
   dispose(): void {
+    this.disposed = true;
     this.scene.remove(this.group);
     for (const p of this.pools) {
       p.geo.dispose();

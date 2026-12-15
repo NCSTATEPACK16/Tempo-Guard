@@ -140,7 +140,7 @@ declare global {
 }
 
 window.__rift = {
-  ready: true,
+  ready: false,
   view,
   tier: tier.id,
   coreVersion: CORE_VERSION,
@@ -163,3 +163,7 @@ window.__rift = {
   }),
   bloomSize: () => ({ ...post.bloomSize }),
 };
+
+void Promise.allSettled([hero.loadModel(), swarmView.loadModels()]).then(() => {
+  if (window.__rift) window.__rift.ready = true;
+});

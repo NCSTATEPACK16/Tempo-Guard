@@ -25,6 +25,7 @@
     "preview:rift": "npm run preview -w @arena/rift",
     "e2e:rift": "npm run e2e -w @arena/rift",
     "perf:rift": "npm run perf:gpu -w @arena/rift",
+    "models:rift": "/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python tools/blender/rift_models.py",
     "lint:games": "npm run lint -ws --if-present",
     "typecheck:games": "npm run typecheck -ws --if-present",
     "test:games": "npm run test -ws --if-present",
