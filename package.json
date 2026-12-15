@@ -20,6 +20,7 @@
     "build:duel": "npm run build -w @arena/duel",
     "preview:duel": "npm run preview -w @arena/duel",
     "e2e:duel": "npm run e2e -w @arena/duel",
+    "models:duel": "/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python tools/blender/duel_models.py",
     "dev:rift": "npm run dev -w @arena/rift",
     "build:rift": "npm run build -w @arena/rift",
     "preview:rift": "npm run preview -w @arena/rift",

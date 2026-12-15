@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { CORE_VERSION, Combat, FixedLoop, emptyInput, type CombatEvent, type Foe, type FoeAttackDef, type InputFrame } from '@arena/core';
 import { InputManager, SFX, SynthAudio, runRafLoop, setupUpdateToast } from '@arena/core/platform';
-import { DisposeTracker, Particles, Shake, TelegraphView, addOutlines, outlineMaterial, syncObject, toonMaterial, toonRamp } from '@arena/core/render';
+import { DisposeTracker, Particles, Shake, TelegraphView, Trail, addOutlines, outlineMaterial, syncObject, toonMaterial, toonRamp, type BakedRig } from '@arena/core/render';
+import { animateFoeRig, animateHeroRig, loadDuelModels, type DuelModelKey, type DuelModels } from './render/models';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -51,25 +52,58 @@ function body(mat: THREE.Material, h: number): THREE.Group {
   addOutlines(g, ink);
   return g;
 }
-const heroView = res.trackObject(body(heroMat, 0.8));
+let heroView: THREE.Object3D = res.trackObject(body(heroMat, 0.8));
+let heroRig: BakedRig | null = null;
+let duelModels: DuelModels | null = null;
+let spawnIndex = 0;
 scene.add(heroView);
 
 const fx = new Particles(scene, 400);
+const heroTrail = new Trail(scene, 0xfff0c8, 14, 0.16);
 const shake = new Shake();
 const telegraphs = new TelegraphView(scene);
 
 const JAB: FoeAttackDef = { id: 'jab', windup: 0.7, active: 0.1, recover: 0.6, range: 2, arc: 0.3, dmg: 8, posture: 18, lunge: 3.5 };
 const SWEEP: FoeAttackDef = { id: 'sweep', windup: 0.9, active: 0.15, recover: 0.8, range: 2.6, arc: -1, dmg: 14, posture: 0, unblockable: true };
 const combat = new Combat({ seed: 1 });
-const foeViews = new Map<number, THREE.Group>();
+interface FoeVisual {
+  root: THREE.Object3D;
+  rig: BakedRig | null;
+  model: DuelModelKey;
+}
+const foeViews = new Map<number, FoeVisual>();
 function spawnDummy(): Foe {
-  const f = combat.spawnFoe({ type: 'cogling', x: 0, z: -3, hp: 60, maxPosture: 60, radius: 0.5, facing: 0 });
-  const v = res.trackObject(body(foeMat, 0.5));
-  foeViews.set(f.id, v);
-  scene.add(v);
+  const model: DuelModelKey = spawnIndex++ % 2 === 0 ? 'automaton' : 'warden';
+  const f = combat.spawnFoe({ type: model, x: 0, z: -3, hp: 60, maxPosture: 60, radius: 0.5, facing: 0 });
+  const rig = duelModels ? duelModels.bake(model) : null;
+  const root: THREE.Object3D = rig ? rig.root : res.trackObject(body(foeMat, 0.5));
+  foeViews.set(f.id, { root, rig, model });
+  scene.add(root);
   return f;
 }
 spawnDummy();
+
+void loadDuelModels(res, ramp).then((models) => {
+  duelModels = models;
+  // Swap hero placeholder for baked Blender rig.
+  const nextHero = models.bake('hero');
+  nextHero.root.position.copy(heroView.position);
+  nextHero.root.rotation.copy(heroView.rotation);
+  res.disposeObjectNow(heroView);
+  heroView = nextHero.root;
+  heroRig = nextHero;
+  scene.add(heroView);
+  // Swap any active placeholder foes for baked Blender rigs.
+  for (const [id, vis] of foeViews) {
+    if (vis.rig) continue;
+    const nextRig = models.bake(vis.model);
+    nextRig.root.position.copy(vis.root.position);
+    nextRig.root.rotation.copy(vis.root.rotation);
+    res.disposeObjectNow(vis.root);
+    scene.add(nextRig.root);
+    foeViews.set(id, { root: nextRig.root, rig: nextRig, model: vis.model });
+  }
+});
 
 function resize(): void {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
@@ -142,7 +176,8 @@ function onEvent(e: CombatEvent): void {
       fx.burst({ at: { x: e.x, y: 1, z: e.z }, n: 24, color: 0xd89a3a, speed: 7, up: 5 });
       const v = foeViews.get(e.foe);
       if (v) {
-        res.disposeObjectNow(v);
+        if (v.rig) scene.remove(v.root);
+        else res.disposeObjectNow(v.root);
         foeViews.delete(e.foe);
       }
       break;
@@ -160,16 +195,21 @@ function onEvent(e: CombatEvent): void {
   }
 }
 
+let animTime = 0;
 runRafLoop(loop, (alpha, dt) => {
+  animTime += dt;
   for (const e of events) onEvent(e);
   events.length = 0;
   const h = combat.hero;
   syncObject(heroView, h, alpha);
+  if (heroRig) animateHeroRig(heroRig, h, animTime, heroTrail);
+  heroTrail.update(dt);
   for (const f of combat.foes()) {
     const v = foeViews.get(f.id);
     if (v) {
-      syncObject(v, f, alpha);
-      v.scale.setScalar(f.state === 'broken' ? 0.85 : 1);
+      syncObject(v.root, f, alpha);
+      v.root.scale.setScalar(f.state === 'broken' ? 0.85 : 1);
+      if (v.rig) animateFoeRig(v.rig, f, animTime);
     }
   }
   telegraphs.update(combat.telegraphs());
@@ -198,6 +238,7 @@ declare global {
       hero: () => { x: number; z: number; hp: number; state: string };
       foes: () => number;
       drawCalls: () => number;
+      modelsLoaded: () => boolean;
       /** Debug: make the first foe wind up an attack now. */
       debugAttack: (unblockable: boolean) => number;
     };
@@ -213,6 +254,7 @@ window.__duel = {
   hero: () => ({ x: combat.hero.x, z: combat.hero.z, hp: combat.hero.hp, state: combat.hero.state }),
   foes: () => combat.foes().length,
   drawCalls: () => renderer.info.render.calls,
+  modelsLoaded: () => duelModels !== null,
   debugAttack: (unblockable) => {
     const f = combat.foes()[0];
     if (f) combat.startFoeAttack(f, unblockable ? SWEEP : { ...JAB, windup: 2 });
